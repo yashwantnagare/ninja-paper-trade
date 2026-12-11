@@ -2,6 +2,14 @@
 // wheel / pinch to zoom, drag the price scale to stretch it, double-click to reset.
 // Lines (entry / SL / TP / pending) sit exactly at their price and can be dragged.
 (function () {
+  // Replay control icons. Drawn as SVG (not emoji) so they look the same, and stay sharp, on every phone and browser.
+  const sv = (d) => `<svg class="pico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">${d}</svg>`;
+  window.NIco = {
+    play: sv('<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>'),
+    pause: sv('<rect x="6" y="4.5" width="4.5" height="15" rx="1.2" fill="currentColor"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1.2" fill="currentColor"/>'),
+    next: sv('<path d="M4.5 5v14l10-7z" fill="currentColor"/><rect x="16" y="5" width="3.5" height="14" rx="1" fill="currentColor"/>'),
+    stop: sv('<rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/>'),
+  };
   const C = { bg: "#0a0e15", grid: "rgba(31,42,58,.55)", text: "#8b95a7", up: "#22c55e", dn: "#f05252", cross: "rgba(230,233,239,.35)", axis: "#0f1520" };
   const AXW = 66, TAXH = 22;
 
@@ -284,10 +292,10 @@
     setFsTrade(api) {
       this.fsApi = api; const box = this.host.closest(".chartbox") || this.host;
       if (!this.fsBar) { const b = document.createElement("div"); b.className = "fstrade";
-        b.innerHTML = `<div class="fs-row"><button class="btn sell" data-a="S">SELL</button><div class="fs-q"><button data-q="-">−</button><span><b id="fsN">1</b><small id="fsU">lot</small></span><button data-q="+">+</button></div><button class="btn buy" data-a="B">BUY</button></div><div class="fs-play"><button class="btn fsp" data-a="P">▶ PLAY</button><button class="btn fsn" data-a="N">⏭ NEXT</button></div><div class="fs-need" id="fsNeed"></div>`;
+        b.innerHTML = `<div class="fs-row"><button class="btn sell" data-a="S">SELL</button><div class="fs-q"><button data-q="-">−</button><span><b id="fsN">1</b><small id="fsU">lot</small></span><button data-q="+">+</button></div><button class="btn buy" data-a="B">BUY</button></div><div class="fs-play"><button class="btn fsp" data-a="P">${NIco.play}<span>PLAY</span></button><button class="btn fsn" data-a="N">${NIco.next}<span>NEXT</span></button></div><div class="fs-need" id="fsNeed"></div>`;
         b.addEventListener("pointerdown", (e) => e.stopPropagation()); box.appendChild(b); this.fsBar = b; this.fsLots = 1;
         const upd = () => { if (!this.fsApi) return; const i = this.fsApi.info(this.fsLots), pl = b.querySelector(".fs-play"), P = this.fsApi.play;
-          pl.style.display = P ? "" : "none"; if (P) { const on = P.on(), x = pl.querySelector(".fsp"), t = on ? "⏸ PAUSE" : "▶ PLAY"; if (x.textContent !== t) { x.textContent = t; x.classList.toggle("on", on); } } b.querySelector("#fsN").textContent = this.fsLots; b.querySelector("#fsU").textContent = i.unit;
+          pl.style.display = P ? "" : "none"; if (P) { const on = P.on(), x = pl.querySelector(".fsp"); if (x.dataset.on !== String(on)) { x.dataset.on = String(on); x.innerHTML = (on ? NIco.pause : NIco.play) + `<span>${on ? "PAUSE" : "PLAY"}</span>`; x.classList.toggle("on", on); } } b.querySelector("#fsN").textContent = this.fsLots; b.querySelector("#fsU").textContent = i.unit;
           if (!b.querySelector("#fsNeed").classList.contains("fs-ok")) b.querySelector("#fsNeed").textContent = `Money required ${N.rs(i.need)}${i.label ? " · " + i.label : ""}`; };
         b.onclick = (e) => { const x = e.target.closest("button"); if (!x) return;
           if (x.dataset.a === "P" || x.dataset.a === "N") { const P = this.fsApi.play; if (P) x.dataset.a === "P" ? P.toggle() : P.next(); return upd(); }

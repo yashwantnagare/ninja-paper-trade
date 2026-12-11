@@ -213,7 +213,7 @@
       <div class="eqbig">${r.equity.length > 2 ? N.spark([0, ...r.equity], 900, 120) : ""}</div>
       <p class="verdict">🥷 ${verdict}</p>
       ${s.n ? `<details><summary>All ${s.n} trades</summary><div class="stbl"><table class="tbl"><tr><th class="l">Day</th><th class="l">Side</th><th>In</th><th>Entry</th><th>Out</th><th>Exit</th><th class="l">Why</th><th>Points</th><th>P&L</th></tr>
-        ${r.trades.slice().reverse().slice(0, 400).map((t) => `<tr><td class="l">${N.fmtDay(N.dayMs(t.day))}</td><td class="l">${t.sym && t.sym !== SP.inst ? t.sym : t.side}</td><td>${N.fmtTime(t.entryT)}</td><td>${N.px(t.entry)}</td><td>${N.fmtTime(t.exitT)}</td><td>${N.px(t.exit)}</td><td class="l">${t.reason}</td><td class="${N.cls(t.pts)}">${t.pts}</td><td class="${N.cls(t.pnl)}">${N.srs(t.pnl)}</td></tr>`).join("")}</table></div></details>` : ""}
+        ${r.trades.slice().reverse().slice(0, 400).map((t) => `<tr><td class="l">${N.fmtDay(N.dayMs(t.day))}</td><td class="l${/\bCE\b/.test(t.side) ? " optce" : /\bPE\b/.test(t.side) ? " optpe" : ""}">${t.sym && t.sym !== SP.inst ? t.sym : t.side}</td><td>${N.fmtTime(t.entryT)}</td><td>${N.px(t.entry)}</td><td>${N.fmtTime(t.exitT)}</td><td>${N.px(t.exit)}</td><td class="l">${t.reason}</td><td class="${N.cls(t.pts)}">${t.pts}</td><td class="${N.cls(t.pnl)}">${N.srs(t.pnl)}</td></tr>`).join("")}</table></div></details>` : ""}
     </div>`;
   }
   const monName = (m) => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m.slice(5) - 1] + " " + m.slice(0, 4);
@@ -268,14 +268,16 @@
           <div class="p-title"><b>${title}</b> <span class="tfb" id="pTf">${tfName(tfKey)}</span> <span id="pDate"></span> <span class="clock" id="pClock"></span></div>
           <div class="seg sm tfseg" id="ptf" title="Candle timeframe. You can change it while the replay runs.">${tfs.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join("")}</div>
           <div class="grow"></div>
-          <div class="ctrl"><button class="btn pbtn play" id="play" title="Play / pause (space)">▶ PLAY</button><button class="btn pbtn next" id="step" title="Next candle (→)">⏭ NEXT</button><button class="btn pbtn stopb" id="stopb" title="Stop and see your report">⏹ STOP</button>${R.intr ? `<button class="btn sm" id="nday">Next day ⏩</button>` : ""}
-            <div class="seg sm" id="spd">${[1, 2, 5, 10, 30].map((s) => `<button data-s="${s}">${s}x</button>`).join("")}</div></div>
           <div class="seg sm ind" id="pinds"><button data-i="e20">EMA 20</button><button data-i="e50">EMA 50</button><button data-i="vwap">VWAP</button><button data-i="st">Supertrend</button><button data-i="rsi">RSI</button></div>
         </div>
         <div class="p-prog"><i id="prog"></i></div>
         <div class="p-main">
           <div class="p-left">
-            <div class="chartbox card"><div class="chart" id="pchart"></div><div class="chint" id="phint">Press ▶ to start the replay. Space = play/pause, → = one candle.</div></div>
+            <div class="p-play" id="pplay" role="toolbar" aria-label="Replay controls">
+              <div class="ctrl"><button class="btn pbtn play" id="play" title="Play / pause (space)" aria-label="Play">${NIco.play}<span>PLAY</span></button><button class="btn pbtn next" id="step" title="Next candle (→)" aria-label="Next candle">${NIco.next}<span>NEXT</span></button><button class="btn pbtn stopb" id="stopb" title="Stop and see your report" aria-label="Stop">${NIco.stop}<span>STOP</span></button>${R.intr ? `<button class="btn pbtn nday" id="nday" title="Jump to the next market day">${NIco.next}<span>NEXT DAY</span></button>` : ""}</div>
+              <div class="spdw"><span class="spdl">Speed</span><div class="seg sm" id="spd">${[1, 2, 5, 10, 30].map((s) => `<button data-s="${s}">${s}x</button>`).join("")}</div></div>
+            </div>
+            <div class="chartbox card"><div class="chart" id="pchart"></div><div class="chint" id="phint">Press PLAY to start the replay. Space = play/pause, → = one candle.</div></div>
             <div class="card p-dock"><div class="seg sm" id="ptabs"><button data-t="pos">Position</button><button data-t="ord">Orders <span id="nOrd"></span></button><button data-t="hist">Trade history <span id="nTr"></span></button></div><div id="pDock"></div></div>
           </div>
           <aside class="p-side">
@@ -308,7 +310,7 @@
     $$("#spd button", el).forEach((b) => (b.onclick = () => { R.speed = +b.dataset.s; N.save("pspeed", R.speed); syncPlay(); }));
     $("#stopb", el).onclick = () => report(false);
     document.onkeydown = (e) => { if (App.cur !== "practice" || !R || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.code === "Space") { e.preventDefault(); R.playing = !R.playing; syncPlay(); } if (e.code === "ArrowRight") { R.playing = false; syncPlay(); stepBar(); } };
-    chart.setDrawKey("p:" + R.sym); chart.setBars(R.disp); syncTf(); window.scrollTo(0, 0); quickBar(); if (cfg.autoplay) { cfg.autoplay = false; R.playing = true; const hn = $("#phint", el); hn && (hn.textContent = "The market is running. Buy or sell any time; ⏸ pauses."); } syncPlay(); ticket(); dock(); render(); loop();
+    chart.setDrawKey("p:" + R.sym); chart.setBars(R.disp); syncTf(); window.scrollTo(0, 0); quickBar(); if (cfg.autoplay) { cfg.autoplay = false; R.playing = true; const hn = $("#phint", el); hn && (hn.textContent = "The market is running. Buy or sell any time; PAUSE stops the clock."); } syncPlay(); ticket(); dock(); render(); loop();
   }
   // phone: Buy / Sell / Exit always under your thumb, right above the tab bar
   function quickBar() {
@@ -331,7 +333,7 @@
   function syncTf() { $$("#ptf button", el).forEach((b) => b.classList.toggle("on", String(b.dataset.v) === String(R.tf))); $("#pTf", el).textContent = tfName(R.tf); }
   function applyOv() { chart.setOverlays({ ema: R.ov.ema, vwap: R.ov.vwap, st: R.ov.st, rsi: R.ov.rsi });
     $$("#pinds button", el).forEach((b) => { const i = b.dataset.i; b.classList.toggle("on", i[0] === "e" ? R.ov.ema.includes(+i.slice(1)) : !!R.ov[i]); }); }
-  function syncPlay() { if (!R || !el.querySelector("#play")) return; chart && chart.fsUpd && chart.fsUpd(); const pb = $("#play", el); pb.textContent = R.playing ? "⏸ PAUSE" : "▶ PLAY"; pb.className = "btn pbtn " + (R.playing ? "pause" : "play");
+  function syncPlay() { if (!R || !el.querySelector("#play")) return; chart && chart.fsUpd && chart.fsUpd(); const pb = $("#play", el); pb.innerHTML = R.playing ? NIco.pause + "<span>PAUSE</span>" : NIco.play + "<span>PLAY</span>"; pb.setAttribute("aria-label", R.playing ? "Pause" : "Play"); pb.className = "btn pbtn " + (R.playing ? "pause" : "play");
     $$("#spd button", el).forEach((b) => b.classList.toggle("on", +b.dataset.s === R.speed)); }
   function stop() { cancelAnimationFrame(raf); raf = null; document.onkeydown = null; }
   function loop() {
