@@ -24,6 +24,9 @@
       this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
       this.resize();
     }
+    // price rounding / labels: per chart (FX needs 5 decimals), default the app's NSE tick and ₹ format
+    tk(p) { return this.o.tick ? this.o.tick(p) : N.tick(p); }
+    fp(v) { return this.o.fmt ? this.o.fmt(v) : N.px(v); }
     destroy() { this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.cv.remove(); }
     resize() { const r = this.host.getBoundingClientRect(), d = window.devicePixelRatio || 1;
       this.W = Math.max(50, r.width); this.H = Math.max(50, r.height); this.cv.width = this.W * d; this.cv.height = this.H * d;
@@ -95,7 +98,7 @@
           this.bw = Math.min(60, Math.max(1.2, d.bw0 * (dd / d.d0))); this.clampRight(); return; }
         if (d.kind === "yscale") { const f = Math.exp((p.y - d.y0) * 0.006), mid = (d.min0 + d.max0) / 2, half = ((d.max0 - d.min0) / 2) * f;
           this.ymin = mid - half; this.ymax = mid + half; return; }
-        if (d.kind === "line") { const price = N.tick(this.pOf(p.y)); if (Math.abs(p.y - d.y0) > 2) d.moved = true;
+        if (d.kind === "line") { const price = this.tk(this.pOf(p.y)); if (Math.abs(p.y - d.y0) > 2) d.moved = true;
           if (d.line.bracket) d.ghost = price; else d.line.price = price; return; }
         if (d.kind === "pan") {
           const dx = p.x - d.x0, dy = p.y - d.y0; if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
@@ -115,7 +118,7 @@
           if (d.moved && ((d.line.bracket && d.ghost != null) || !d.line.bracket)) this._confirmMove(d);
           else if (!d.moved && d.line.bracket) this.o.onLineTap && this.o.onLineTap(d.line);
         }
-        if (d.kind === "pan" && !d.moved && this.o.onTap) { const p = pos(e); this.o.onTap(N.tick(this.pOf(p.y)), p); }
+        if (d.kind === "pan" && !d.moved && this.o.onTap) { const p = pos(e); this.o.onTap(this.tk(this.pOf(p.y)), p); }
       };
       cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
       cv.addEventListener("pointerleave", () => { if (!this.drag) { this.mouse = null; this.dirty = true; } });
@@ -148,7 +151,7 @@
       g.font = "11px ui-sans-serif,system-ui,Segoe UI,Arial"; g.textBaseline = "middle";
       g.fillStyle = C.axis; g.fillRect(pw, 0, AXW, H);
       for (let p = Math.ceil(this.ymin / step) * step; p <= this.ymax; p += step) { const y = Math.round(this.yOf(p)) + 0.5;
-        g.strokeStyle = C.grid; g.beginPath(); g.moveTo(0, y); g.lineTo(pw, y); g.stroke(); g.fillStyle = C.text; g.fillText(N.px(p), pw + 6, y); }
+        g.strokeStyle = C.grid; g.beginPath(); g.moveTo(0, y); g.lineTo(pw, y); g.stroke(); g.fillStyle = C.text; g.fillText(this.fp(p), pw + 6, y); }
       // time labels
       const tstep = Math.max(1, Math.round(90 / bw)); g.textBaseline = "top"; let pd = null;
       for (let i = Math.ceil(a / tstep) * tstep; i <= z; i += tstep) { const x = Math.round(this.xOf(i)) + 0.5; const t = b[i].t, day = Math.floor(t / 864e5);
@@ -193,7 +196,7 @@
       // last price line
       const last = b[b.length - 1], ly = this.yOf(last.c), lc = last.c >= last.o ? C.up : C.dn;
       if (ly > 0 && ly < mh) { g.setLineDash([2, 3]); g.strokeStyle = lc; g.beginPath(); g.moveTo(0, ly); g.lineTo(pw, ly); g.stroke(); g.setLineDash([]); }
-      this.tag(Math.max(9, Math.min(mh - 9, ly)), N.px(last.c), lc, "#fff");
+      this.tag(Math.max(9, Math.min(mh - 9, ly)), this.fp(last.c), lc, "#fff");
       // trade lines
       for (const l of this.lines) this.drawLine(l);
       if (this.drag && this.drag.kind === "line" && this.drag.ghost != null) this.drawGhost(this.drag.line, this.drag.ghost);
@@ -202,15 +205,15 @@
       // legend
       const hi = this.mouse && this.mouse.x < pw ? Math.round(this.iOf(this.mouse.x)) : b.length - 1, k = b[Math.max(0, Math.min(b.length - 1, hi))];
       g.textBaseline = "top"; g.font = "12px ui-sans-serif,system-ui,Segoe UI"; let lx = 8;
-      const leg = [[this.o.title || "", "#e6e9ef"], ["O " + N.px(k.o), C.text], ["H " + N.px(k.h), C.text], ["L " + N.px(k.l), C.text], ["C " + N.px(k.c), k.c >= k.o ? C.up : C.dn]];
+      const leg = [[this.o.title || "", "#e6e9ef"], ["O " + this.fp(k.o), C.text], ["H " + this.fp(k.h), C.text], ["L " + this.fp(k.l), C.text], ["C " + this.fp(k.c), k.c >= k.o ? C.up : C.dn]];
       for (const [t, c] of leg) { if (!t) continue; g.fillStyle = c; g.fillText(t, lx, 6); lx += g.measureText(t).width + 10; }
       let ly2 = 22; const legs = []; calc.ema.forEach((e, i) => legs.push(["EMA " + e.n, EC[i % 4], e.v])); if (calc.vwap) legs.push([this.intraday ? "VWAP" : "VWAP 20", "#e879f9", calc.vwap]);
       if (calc.st) legs.push(["Supertrend 10,3", "#22c55e", calc.st.line]);
-      g.font = "11px ui-sans-serif,system-ui"; for (const [t, c, arr] of legs) { const v = arr[Math.max(0, Math.min(b.length - 1, hi))]; g.fillStyle = c; g.fillText(t + "  " + (v ? N.px(v) : ""), 8, ly2); ly2 += 15; }
+      g.font = "11px ui-sans-serif,system-ui"; for (const [t, c, arr] of legs) { const v = arr[Math.max(0, Math.min(b.length - 1, hi))]; g.fillStyle = c; g.fillText(t + "  " + (v ? this.fp(v) : ""), 8, ly2); ly2 += 15; }
       // crosshair
       if (this.mouse && !this.drag && this.mouse.x < pw && this.mouse.y < mh) { const { x, y } = this.mouse, xi = this.xOf(hi);
         g.setLineDash([4, 4]); g.strokeStyle = C.cross; g.beginPath(); g.moveTo(0, Math.round(y) + 0.5); g.lineTo(pw, Math.round(y) + 0.5); g.moveTo(Math.round(xi) + 0.5, 0); g.lineTo(Math.round(xi) + 0.5, mh); g.stroke(); g.setLineDash([]);
-        this.tag(y, N.px(this.pOf(y)), "#334155", "#fff");
+        this.tag(y, this.fp(this.pOf(y)), "#334155", "#fff");
         const tl = this.intraday ? N.fmtDay(k.t) + " " + N.fmtTime(k.t) : N.fmtDate(k.t, true); g.font = "11px ui-sans-serif,system-ui"; const tw = g.measureText(tl).width + 12;
         g.fillStyle = "#334155"; g.fillRect(xi - tw / 2, mh + this.rsiH + 1, tw, 19); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(tl, xi - tw / 2 + 6, mh + this.rsiH + 11); }
       if (!this.auto) { g.fillStyle = "rgba(56,189,248,.9)"; g.font = "10px ui-sans-serif,system-ui"; g.textBaseline = "top"; g.fillText("AUTO ⟲", pw + 8, mh - 16 + this.rsiH); }
@@ -232,7 +235,7 @@
       this.host.querySelectorAll(".cask").forEach((x) => x.remove());
       const y = Math.max(40, Math.min(this.mh - 40, this.yOf(price)));
       const box = document.createElement("div"); box.className = "cask";
-      box.innerHTML = `<span>Move ${what} to <b style="color:${col}">${N.px(price)}</b>?</span><button class="y">Yes</button><button class="n">No</button>`;
+      box.innerHTML = `<span>Move ${what} to <b style="color:${col}">${this.fp(price)}</b>?</span><button class="y">Yes</button><button class="n">No</button>`;
       box.style.top = (y - 46) + "px"; box.style.right = (AXW + 10) + "px";
       box.querySelector(".y").onclick = () => done(true); box.querySelector(".n").onclick = () => done(false);
       this.host.appendChild(box); this.dirty = true;
@@ -309,7 +312,7 @@
     _tOfI(i) { const b = this.bars, n = b.length; if (!n) return 0; if (i <= 0) return b[0].t;
       if (i >= n - 1) { const dt = n > 1 ? b[n - 1].t - b[n - 2].t : 6e4; return b[n - 1].t + (i - (n - 1)) * dt; }
       const f = Math.floor(i); return b[f].t + (i - f) * (b[f + 1].t - b[f].t); }
-    _tp(p) { return { t: this._tOfI(this.iOf(p.x)), p: N.tick(this.pOf(p.y)) }; }
+    _tp(p) { return { t: this._tOfI(this.iOf(p.x)), p: this.tk(this.pOf(p.y)) }; }
     _toolDown(p) {
       const k = this.tool, pt = this._tp(p);
       if (k === "hline") { this.draws.push({ k, a: pt, b: pt }); this._saveDraws(); this._setTool(null); return; }
@@ -335,7 +338,7 @@
         if (d.k === "trend") { g.strokeStyle = "#e2e8f0"; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
           g.fillStyle = "#e2e8f0"; [[x1, y1], [x2, y2]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, 6.3); g.fill(); }); }
         else if (d.k === "hline") { g.strokeStyle = "#a78bfa"; g.beginPath(); g.moveTo(0, Math.round(y1) + 0.5); g.lineTo(pw, Math.round(y1) + 0.5); g.stroke();
-          g.font = "600 10px ui-sans-serif,system-ui"; g.fillStyle = "#a78bfa"; g.textBaseline = "bottom"; g.fillText(N.px(d.a.p), 6, y1 - 3); }
+          g.font = "600 10px ui-sans-serif,system-ui"; g.fillStyle = "#a78bfa"; g.textBaseline = "bottom"; g.fillText(this.fp(d.a.p), 6, y1 - 3); }
         else { const dem = d.k === "demand", top = Math.min(y1, y2), hh = Math.abs(y2 - y1), x0 = Math.min(x1, x2);
           g.fillStyle = dem ? "rgba(34,197,94,.14)" : "rgba(240,82,82,.14)"; g.fillRect(x0, top, pw - x0, hh);
           g.strokeStyle = dem ? "rgba(34,197,94,.75)" : "rgba(240,82,82,.75)"; g.lineWidth = 1; g.strokeRect(Math.round(x0) + 0.5, Math.round(top) + 0.5, pw - x0, hh);
@@ -352,7 +355,7 @@
       g.fillStyle = l.color; roundRect(g, x, y - 10, tw, 20, 5); g.fill();
       g.fillStyle = "#0a0e15"; g.textBaseline = "middle"; g.fillText(txt, x + 18, y);
       if (l.draggable || l.bracket) { g.fillStyle = "rgba(10,14,21,.55)"; for (let k = 0; k < 3; k++) { g.fillRect(x + 6, y - 5 + k * 4, 7, 1.6); } }
-      this.tag(y, N.px(l.price), l.color, "#0a0e15");
+      this.tag(y, this.fp(l.price), l.color, "#0a0e15");
     }
     drawGhost(l, price) {
       const side = this.o.ghostSide ? this.o.ghostSide(l, price) : null; if (!side) return;
@@ -365,17 +368,18 @@
 
   // Shared bracket logic (used by Trade and Practice): lines for a position + drag rules
   window.Bracket = {
-    lines(pos, ltp) {
+    // money: optional formatter for the ₹ amounts on the lines (crypto shows them in $)
+    lines(pos, ltp, money) {
       if (!pos) return [];
-      const L = [], q = pos.qty, s = pos.side === "B" ? 1 : -1, pnl = (p) => (p - pos.avg) * q * s * (pos.mult || 1);
-      L.push({ id: "entry", price: pos.avg, color: "#facc15", bracket: true, bold: true, label: `${pos.side === "B" ? "BUY" : "SELL"} ${q} @ ${N.px(pos.avg)}  ${N.srs(pnl(ltp))}  · drag for SL/TP` });
-      if (pos.sl != null) L.push({ id: "sl", price: pos.sl, color: "#f05252", draggable: true, label: `SL ${N.srs(pnl(pos.sl))}` });
-      if (pos.tp != null) L.push({ id: "tp", price: pos.tp, color: "#22c55e", draggable: true, label: `Target ${N.srs(pnl(pos.tp))}` });
+      const M = money || N.srs, L = [], q = pos.qty, s = pos.side === "B" ? 1 : -1, pnl = (p) => (p - pos.avg) * q * s * (pos.mult || 1);
+      L.push({ id: "entry", price: pos.avg, color: "#facc15", bracket: true, bold: true, label: `${pos.side === "B" ? "BUY" : "SELL"} ${q} @ ${N.px(pos.avg)}  ${M(pnl(ltp))}  · drag for SL/TP` });
+      if (pos.sl != null) L.push({ id: "sl", price: pos.sl, color: "#f05252", draggable: true, label: `SL ${M(pnl(pos.sl))}` });
+      if (pos.tp != null) L.push({ id: "tp", price: pos.tp, color: "#22c55e", draggable: true, label: `Target ${M(pnl(pos.tp))}` });
       return L;
     },
     // dragging out of entry: towards profit = target, towards loss = stop
-    ghost(pos, price) { if (!pos) return null; const s = pos.side === "B" ? 1 : -1, prof = (price - pos.avg) * s > 0, pl = (price - pos.avg) * s * pos.qty * (pos.mult || 1);
-      return prof ? { kind: "tp", color: "#22c55e", label: `Target ${N.srs(pl)}` } : { kind: "sl", color: "#f05252", label: `SL ${N.srs(pl)}` }; },
+    ghost(pos, price, money) { if (!pos) return null; const M = money || N.srs, s = pos.side === "B" ? 1 : -1, prof = (price - pos.avg) * s > 0, pl = (price - pos.avg) * s * pos.qty * (pos.mult || 1);
+      return prof ? { kind: "tp", color: "#22c55e", label: `Target ${M(pl)}` } : { kind: "sl", color: "#f05252", label: `SL ${M(pl)}` }; },
     // validate a new SL/TP price against the current price; returns error text or null
     check(pos, kind, price, ltp) {
       const long = pos.side === "B";

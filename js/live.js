@@ -28,7 +28,7 @@
           <div class="fcard tilt" data-go="options"><div class="emo">📈</div><h3>Index option chains</h3><p>Nifty, Bank Nifty, Sensex and Fin Nifty. Live chain from your broker; tap a price to paper-trade it.</p><div class="ftag">Live</div><div class="shine"></div></div>
           <div class="fcard tilt" data-go="stocks"><div class="emo">🏦</div><h3>Stocks & stock options</h3><p>Every F&O stock with its chain, and all stocks to buy and sell with paper money.</p><div class="ftag">Live</div><div class="shine"></div></div>
           <div class="fcard tilt" data-go="scan"><div class="emo">🔍</div><h3>Live screener</h3><p>Scan 285 stocks on today's prices with EMA, VWAP, Supertrend, RSI and volume rules. Results come as a list.</p><div class="ftag">Live</div><div class="shine"></div></div>
-          <div class="fcard tilt" data-go="crypto"><div class="emo">₿</div><h3>Crypto & gold</h3><p>Bitcoin, Ethereum and Gold, live 24×7. No broker needed.</p><div class="ftag">Always live</div><div class="shine"></div></div></div>
+          <div class="fcard tilt" data-go="crypto"><div class="emo">₿</div><h3>Crypto, gold & forex</h3><p>Bitcoin, Ethereum and Gold live 24×7, plus the major currency pairs. No broker needed.</p><div class="ftag">Always live</div><div class="shine"></div></div></div>
         <div class="card"><b>Connected:</b> ${N.esc(Feed.broker || "")} · <button class="btn sm ghost danger" id="forget">Disconnect and delete my key</button></div>` : `
         ${route === "none" ? `<div class="card warnbox"><b>This preview can't reach brokers.</b> It runs in a locked-down window that blocks every outside connection. In the NINJA app on your phone, the same steps connect in a few seconds.</div>` : ""}
         <div class="card lstep"><span class="lnum">1</span><h3>Pick your broker</h3><div class="blist">${Object.entries(BROKERS).map(([k, x]) => `<button class="bk ${k === pick ? "on" : ""}" data-b="${k}"><b>${x.name}</b><small>${x.cost}</small>${x.ok ? "" : "<em>soon</em>"}</button>`).join("")}</div></div>
@@ -45,7 +45,7 @@
         <div class="feat">
           <div class="fcard tilt" data-go="backtest"><div class="emo">🧪</div><h3>Backtest Lab</h3><p>Test any rule on years of real data in seconds.</p><div class="ftag">Free</div><div class="shine"></div></div>
           <div class="fcard tilt" data-go="practice"><div class="emo">⏪</div><h3>Practice like it's live</h3><p>Pick Nifty, Bank Nifty or Sensex and any day in the last 5 years, then trade its options minute by minute.</p><div class="ftag">Free</div><div class="shine"></div></div>
-          <div class="fcard tilt" data-go="crypto"><div class="emo">₿</div><h3>Live crypto & gold</h3><p>Live 24×7, no broker needed.</p><div class="ftag">Live</div><div class="shine"></div></div></div>`}
+          <div class="fcard tilt" data-go="crypto"><div class="emo">₿</div><h3>Live crypto, gold & forex</h3><p>Live, no broker needed.</p><div class="ftag">Live</div><div class="shine"></div></div></div>`}
     </div>`;
     $$("[data-go]", el).forEach((c) => (c.onclick = () => App.go(c.dataset.go)));
     $$("[data-b]", el).forEach((x) => (x.onclick = () => { pick = x.dataset.b; N.save("brokerPick", pick); draw(); }));

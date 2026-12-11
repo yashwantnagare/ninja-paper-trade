@@ -51,7 +51,7 @@
   function form() {
     const f = $("#btForm", el), st = S()[BT.strat];
     if (st.intraday && !intraday()) BT.strat = "emaX";
-    const tfs = BT.group === "idx" && IDX1M[BT.mkt] ? [[1, "1m"], [3, "3m"], [5, "5m"], [15, "15m"], [30, "30m"], [60, "1h"], ["D", "1D"], ["W", "1W"]] : isC() ? [[15, "15m"], [60, "1h"], [240, "4h"]] : [["D", "1D"], ["W", "1W"]];
+    const tfs = BT.group === "idx" && IDX1M[BT.mkt] ? [[1, "1m"], [3, "3m"], [5, "5m"], [15, "15m"], [30, "30m"], [60, "1h"], ["D", "1D"], ["W", "1W"]] : isC() ? (Crypto.isFx(BT.mkt) ? [[15, "15m"], [60, "1h"], [240, "4h"], ["D", "1D"]] : [[15, "15m"], [60, "1h"], [240, "4h"]]) : [["D", "1D"], ["W", "1W"]];
     if (!tfs.some(([v]) => v === BT.tf)) BT.tf = tfs[0][0] === 1 ? 5 : tfs[0][0];
     if (!optOk()) BT.mode = "fut";
     const lvl = (k, lab) => `<div class="sf"><label>${lab}</label><div class="lvl"><input type="number" min="0" step="0.5" data-l="${k}" value="${BT[k] ? BT[k].v : 0}"><select data-lt="${k}">${[["pts", BT.mode === "opt" ? "₹ premium" : "points"], ["pct", "%"], ...(BT.mode === "opt" ? [] : [["atr", "× ATR"]])].map(([v, t]) => `<option value="${v}" ${BT[k] && BT[k].type === v ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>`;
@@ -59,7 +59,7 @@
     const visible = Object.entries(S()).filter(([, s]) => !s.intraday || intraday()).sort(([a], [b]) => (b === "custom") - (a === "custom"));
     f.innerHTML = `
       <div class="step"><span>1</span>Market</div>
-      <div class="seg sm grp">${[["idx", "📊 Indices"], ["stk", "🏦 Stocks"], ["crypto", "₿ Crypto & gold"]].map(([v, t]) => `<button data-g="${v}" class="${BT.group === v ? "on" : ""}">${t}</button>`).join("")}</div>
+      <div class="seg sm grp">${[["idx", "📊 Indices"], ["stk", "🏦 Stocks"], ["crypto", "₿ Crypto, gold & FX"]].map(([v, t]) => `<button data-g="${v}" class="${BT.group === v ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="mk">${BT.group === "idx" ? Object.entries({ ...IDX1M, ...IDXD }).map(([k, t]) => `<button class="chip ${BT.mkt === k ? "on" : ""}" data-m="${k}">${t}${IDX1M[k] ? "" : " <small>daily</small>"}</button>`).join("")
         : BT.group === "stk" ? `<input id="stIn" list="btStk" placeholder="Search 285 NSE stocks" value="${N.STOCKS.includes(BT.mkt) ? BT.mkt : ""}" autocomplete="off"><datalist id="btStk">${N.STOCKS.map((s) => `<option value="${s}">${N.esc(N.name(s))}</option>`).join("")}</datalist>
           ${fnoStk() ? `<p class="note">✓ ${BT.mkt} is an F&O stock: you can test it with its options.</p>` : ""}<div class="chips">${POPULAR.filter((s) => N.STOCKS.includes(s)).map((s) => `<button class="chip ${BT.mkt === s ? "on" : ""}" data-m="${s}">${s}</button>`).join("")}</div>`
@@ -162,7 +162,9 @@
       const back = BT.range && BT.d1 ? Math.ceil((N.nowIST() - N.dayMs(BT.d1)) / DAY) + 20 : BT.days + 20;
       let B = await Crypto.backtestBars(BT.mkt, BT.tf, back), from = B.length ? B[B.length - 1].t - BT.days * DAY : 0;
       if (BT.range && BT.d1) { from = N.dayMs(BT.d1); const e = N.dayMs(BT.d2 || N.ymd(N.nowIST())) + DAY; B = B.filter((b) => b.t < e); }
-      return { B, from, ctx: { intraday: false, cost: "crypto", lot: 1, mult: Crypto.mult(BT.mkt) }, note: `${Crypto.LIST[BT.mkt].name} candles from the public market feed (US$, shown in ₹ at ₹${Crypto.FX}/$)` };
+      const fx = Crypto.isFx(BT.mkt), got = B.length > 1 ? Math.round((B[B.length - 1].t - B[0].t) / DAY) : 0;
+      return { B, from, ctx: { intraday: false, cost: fx ? "fx" : "crypto", lot: 1, mult: Crypto.mult(BT.mkt, B.length ? B[B.length - 1].c : null) },
+        note: fx ? `${Crypto.LIST[BT.mkt].desc} candles from Kraken's FX market (money shown in ₹ at ₹${Crypto.FX}/$). The feed keeps the latest 720 candles, so this covers ${got} days${got + 2 < BT.days ? `; for a longer test pick a bigger candle size (4h ≈ 4 months, 1D ≈ 2 years)` : ""}.` : `${Crypto.LIST[BT.mkt].name} candles from the public market feed (US$, shown in ₹ at ₹${Crypto.FX}/$)` };
     }
     let d = await N.hist(BT.mkt); if (BT.tf === "W") d = N.aggregate(d, "W");
     if (BT.range && BT.d2) { const e = N.dayMs(BT.d2) + DAY; d = d.filter((b) => b.t < e); }

@@ -151,9 +151,10 @@
     opt: (v) => 20 + v * 0.0012,           // options (on premium): ₹20 + STT 0.1% on sell + exchange + GST
     eq: (v) => 8 + v * 0.0011,             // delivery shares: STT 0.1% each side + exchange + stamp + DP
     crypto: (v) => v * 0.001,              // crypto exchange fee ≈ 0.1%
+    fx: (v) => v * 0.0001,                 // forex: about one pip of spread ≈ 0.01%
   };
 
-  // ctx: { intraday, lot (units per lot), cost: "fut"|"opt"|"eq"|"crypto", mult (₹ per price point per unit), und, ivOf }
+  // ctx: { intraday, lot (units per lot), cost: "fut"|"opt"|"eq"|"crypto"|"fx", mult (₹ per price point per unit), und, ivOf }
   function run(B, p, ctx, sigOverride) {
     const n = B.length, sig = sigOverride || signals(B, p), mult = ctx.mult || 1, cost = COST[ctx.cost] || COST.fut, intr = !!ctx.intraday;
     const OPT = ctx.cost === "opt" && O && ctx.und, sp = OPT ? O.spec(ctx.und) : null;
