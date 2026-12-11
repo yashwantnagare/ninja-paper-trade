@@ -77,7 +77,7 @@
           ${card("backtest", "🧪", "Backtest Lab", "Pick a market and a rule, or build your own. See every trade, the equity curve vs buy & hold, a luck test and an optimiser. Earn badges.", "Main feature")}
           ${card("practice", "⚡", "Practice like it's live", "Pick Nifty, Bank Nifty, Sensex or any F&O stock and a day in the last 5 years. Tap an option in that morning's chain and trade it as the day plays out.", "Options · any day")}
           ${card("live", "🔌", "Live with your broker", "Connect your own Upstox, Fyers or Dhan API for free live NSE prices on your device, then paper-trade the live market.", "Bring your own API")}
-          ${card("crypto", "₿", "Live crypto & gold", "Bitcoin, Ethereum and Gold live 24×7. Paper trades with leverage, stop loss and target.", "Always live")}
+          ${card("crypto", "₿", "Live crypto, gold & forex", "Bitcoin, Ethereum and Gold live 24×7, plus EUR/USD, GBP/USD, USD/JPY and USD/CHF. Paper trades with leverage, stop loss and target.", "Always live")}
           ${card("live", "🔍", "Live screener", "Connect your own broker in Live, then scan 285 stocks with EMA, VWAP, Supertrend and RSI on today's prices.", "Inside Live")}
           ${card("journal", "📒", "P&L journal", "Every trade you close is logged. Win rate, risk : reward, expectancy and where you lose money.", "Auto journal")}
           ${card("learn", "🎓", "Lessons", "Short interactive lessons. Why most traders lose, stop losses, risk, and how each indicator really works.", '<span id="lessonsDone"></span>')}

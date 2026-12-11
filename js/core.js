@@ -36,7 +36,9 @@
   // ---------- number formats ----------
   const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   const inr0 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
-  N.px = (v) => (v == null || isNaN(v) ? "-" : inr.format(v));
+  const inr5 = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 5, minimumFractionDigits: 2 });
+  // prices under 10 (forex like 1.08345) keep up to 5 decimals; NSE prices on 0.05 ticks still show 2
+  N.px = (v) => (v == null || isNaN(v) ? "-" : (Math.abs(v) < 10 ? inr5 : inr).format(Math.abs(v) < 10 ? +(+v).toFixed(5) : v));
   N.rs = (v, dec) => (v < 0 ? "-" : "") + "₹" + (dec ? inr : inr0).format(Math.abs(v));
   N.srs = (v) => (v > 0 ? "+" : v < 0 ? "-" : "") + "₹" + inr0.format(Math.abs(Math.round(v)));
   N.pct = (v) => (v > 0 ? "+" : "") + (v || 0).toFixed(2) + "%";

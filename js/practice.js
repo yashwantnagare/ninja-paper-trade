@@ -16,7 +16,7 @@
   window.Practice = { stock(sym) { cfg.inst = "STOCK"; cfg.sym = sym; if (!cfg.sday) cfg.sday = stkDates()[Math.max(0, stkDates().length - 40)]; N.save("pcfg2", cfg); if (el) run(); } };
   App.register("practice", {
     mount(root) { el = root; setup(); },
-    show(arg) { if (arg && arg.pick && isC(arg.pick)) { const L = Crypto.dayList(); Object.assign(cfg, { mode: "replay", inst: arg.pick, cday: L.includes(cfg.cday) ? cfg.cday : (Crypto.lastFullDay(arg.pick) || L[L.length - 1]), tf: [1, 3, 5, 15].includes(cfg.tf) ? cfg.tf : 5 }); N.save("pcfg2", cfg); run(); return; }
+    show(arg) { if (arg && arg.pick && isC(arg.pick)) { const L = Crypto.dayList(); Object.assign(cfg, { mode: "replay", inst: arg.pick, cday: Crypto.isFx(arg.pick) ? Crypto.fxDay() : L.includes(cfg.cday) ? cfg.cday : (Crypto.lastFullDay(arg.pick) || L[L.length - 1]), tf: (Crypto.isFx(arg.pick) ? [5, 15] : [1, 3, 5, 15]).includes(cfg.tf) ? cfg.tf : 5 }); N.save("pcfg2", cfg); run(); return; }
       if (arg && arg.stock) { Object.assign(cfg, { mode: "replay", inst: "STOCK", sym: arg.stock, sday: arg.day, sopt: arg.opt || null, autoplay: true }); N.save("pcfg2", cfg); start().catch((e) => { if (!e.locked) N.toast(e.message, "err"); setup(); }); return; }
       if (arg && arg.inst) { const o = arg.opt || null, L = daysOf(arg.inst), left = o && o.exp ? L.filter((d) => d >= arg.day && d <= N.ymd(o.exp)).length : 1;
         Object.assign(cfg, { mode: "replay", inst: arg.inst, day: arg.day, days: 1, autoplay: true, blind: false, instr: o ? o.type : "FUT", off: o && o.off != null ? o.off : 0, optK: o && o.K ? o.K : null, optExp: o && o.exp ? o.exp : null });
@@ -96,16 +96,16 @@
     const o = $("#opts", el);
     if (isC(cfg.inst)) {
       const list = Crypto.dayList(), m = Crypto.LIST[cfg.inst], lf = Crypto.lastFullDay(cfg.inst);
-      if (!list.includes(cfg.cday)) cfg.cday = Crypto.inPreview && lf && list.includes(lf) ? lf : list[list.length - 1];
-      if (![1, 3, 5, 15].includes(cfg.tf)) cfg.tf = 5;
+      if (!list.includes(cfg.cday)) cfg.cday = m.fx ? Crypto.fxDay() : Crypto.inPreview && lf && list.includes(lf) ? lf : list[list.length - 1];
+      const ctf = m.fx ? [5, 15] : [1, 3, 5, 15]; if (!ctf.includes(cfg.tf)) cfg.tf = 5;
       o.innerHTML = `<h2 class="sec">2. Pick a day</h2>
         <div class="row-opts">
           <div><label>Day (India time, 00:00 to 23:59)</label><input type="date" id="cday" min="${list[0]}" max="${list[list.length - 1]}" value="${cfg.cday}"></div>
           <div><label>Quick pick</label><div class="seg sm" id="cq"><button data-k="1">Yesterday</button><button data-k="7">A week ago</button><button data-k="r">🎲 Random</button></div></div>
-          <div><label>Candle size</label><div class="seg sm" id="tf">${[1, 3, 5, 15].map((n) => `<button data-n="${n}" class="${n === cfg.tf ? "on" : ""}">${n}m</button>`).join("")}</div></div>
+          <div><label>Candle size</label><div class="seg sm" id="tf">${ctf.map((n) => `<button data-n="${n}" class="${n === cfg.tf ? "on" : ""}">${n}m</button>`).join("")}</div></div>
           <div><label>Blind mode</label><div class="seg sm" id="bl"><button data-b="0" class="${!cfg.blind ? "on" : ""}">Show date</button><button data-b="1" class="${cfg.blind ? "on" : ""}">Hide date</button></div></div>
           <div class="grow"></div><button class="btn primary big" id="start">▶ Start practice</button></div>
-        <p class="note">Real 1-minute ${m.name} candles for the whole day, straight from the market. You trade contracts of ${m.cs} ${m.unit}; profit and loss is in rupees at ₹${Crypto.FX} per $. </p>`;
+        <p class="note">${m.fx ? `Real 5-minute ${m.desc} candles from the forex market. The feed keeps about the last 2½ days, so pick today or a recent weekday (FX is closed on weekends).` : `Real 1-minute ${m.name} candles for the whole day, straight from the market.`} You trade contracts of ${m.cs.toLocaleString("en-US")} ${m.unit}; profit and loss is in rupees at ₹${Crypto.FX} per $. </p>`;
       $("#cday", o).onchange = (e) => { const v = e.target.value; if (!list.includes(v)) { e.target.value = cfg.cday; return N.toast("Pick a day within the last 5 years.", "err"); } cfg.cday = v; };
       $$("#cq button", o).forEach((b) => (b.onclick = () => { const k = b.dataset.k; cfg.cday = k === "r" ? list[Math.floor(Math.random() * list.length)] : list[Math.max(0, list.length - +k)]; if (k === "r") cfg.blind = !!Ent.p.multiDay; opts(); }));
       $$("#tf button", o).forEach((b) => (b.onclick = () => { cfg.tf = +b.dataset.n; opts(); }));
@@ -201,7 +201,7 @@
   async function cryptoTest() {
     const days = Math.max(1, Math.min(365, SP.sessions)), bars = await Crypto.backtestBars(SP.inst, SP.tf, days);
     if (bars.length < 50) throw new Error("Couldn't load enough candles. Try again.");
-    const p = NStrat.clean(SP); Object.assign(p, { inst: SP.inst, mode: "fut", lots: Math.max(1, Math.min(1000, Math.floor(SP.lots))), lot: Crypto.mult(SP.inst) });
+    const p = NStrat.clean(SP); Object.assign(p, { inst: SP.inst, mode: "fut", lots: Math.max(1, Math.min(1000, Math.floor(SP.lots))), lot: Crypto.mult(SP.inst, bars[bars.length - 1].c) });
     return NStrat.run(bars, p, null);
   }
   function stratResult(out, r) {
@@ -225,10 +225,10 @@
     let base, from, to, tfKey, title, lot, intr, mult = 1, crypto = false;
     if (isC(cfg.inst)) {
       const m = Crypto.LIST[cfg.inst], d0 = N.ymd(N.dayMs(cfg.cday) - 864e5);
-      el.innerHTML = `<div class="empty big"><div class="spin"></div>Loading ${m.name} 1-minute candles for ${N.fmtDate(N.dayMs(cfg.cday), true)}…</div>`;
+      el.innerHTML = `<div class="empty big"><div class="spin"></div>Loading ${m.name} ${m.fx ? "" : "1-minute "}candles for ${N.fmtDate(N.dayMs(cfg.cday), true)}…</div>`;
       const prev = await Crypto.day(cfg.inst, d0).catch(() => []), day = await Crypto.day(cfg.inst, cfg.cday);
-      if (day.length < 60) throw new Error(`No ${m.name} candles for that day. Pick another day.`);
-      base = prev.slice(-480).concat(day); from = base.length - day.length; to = base.length - 1; tfKey = cfg.tf; lot = 1; intr = true; mult = Crypto.mult(cfg.inst); crypto = true;
+      if (day.length < (m.fx ? 24 : 60)) throw new Error(`No ${m.name} candles for that day. Pick another day.`);
+      base = prev.slice(-480).concat(day); from = base.length - day.length; to = base.length - 1; tfKey = cfg.tf; lot = 1; intr = true; mult = Crypto.mult(cfg.inst, day[day.length - 1].c); crypto = true;
       title = cfg.inst; R = { sym: cfg.inst, what: `${m.name} · ${cfg.blind ? "hidden day" : N.fmtDay(N.dayMs(cfg.cday))}` };
     } else if (IDX[cfg.inst]) {
       const L = daysOf(cfg.inst), i = L.indexOf(cfg.day), last = L[Math.min(L.length - 1, i + cfg.days - 1)];
@@ -286,11 +286,11 @@
         </div>
       </div>`;
     chart = new NChart($("#pchart", el), {
-      title: `${title} · ${tfName(tfKey)}`, bw: R.intr ? 7 : 8,
-      onBracket: (line, price) => { if (!R.pos) return; const g = Bracket.ghost(R.pos, price); if (g) setLevel(g.kind, N.tick(price)); lines(); },
+      title: `${title} · ${tfName(tfKey)}`, bw: R.intr ? 7 : 8, tick: tk, fmt: R.crypto ? (v) => (v == null || isNaN(v) ? "-" : Crypto.fmt(R.sym, v).replace("$", "")) : undefined,
+      onBracket: (line, price) => { if (!R.pos) return; const g = Bracket.ghost(R.pos, price); if (g) setLevel(g.kind, tk(price)); lines(); },
       onLineDrag: (line, price) => { const id = line.id;
-        if (id.startsWith("o:")) { const o = R.orders.find((x) => x.id === +id.slice(2)); if (o) o.price = N.tick(price); dock(); }
-        else if (id === "psl" || id === "ptp") R.plan[id.slice(1)] = N.tick(price); else setLevel(id, N.tick(price)); lines(); ticket(); },
+        if (id.startsWith("o:")) { const o = R.orders.find((x) => x.id === +id.slice(2)); if (o) o.price = tk(price); dock(); }
+        else if (id === "psl" || id === "ptp") R.plan[id.slice(1)] = tk(price); else setLevel(id, tk(price)); lines(); ticket(); },
       ghostSide: (line, price) => Bracket.ghost(R.pos, price),
     });
     chart.setFsTrade({ play: { on: () => !!(R && R.playing), toggle: () => { if (!R) return; R.playing = !R.playing; syncPlay(); }, next: () => { if (!R) return; R.playing = false; syncPlay(); stepBar(); } }, info: (n) => { const q = n * R.lot, px = R.px || R.base[Math.min(R.ci, R.to)].o; return { unit: R.crypto ? "contract" + (n > 1 ? "s" : "") : R.lot > 1 ? (n > 1 ? "lots" : "lot") : n > 1 ? "shares" : "share", need: px * q * R.mult * (R.isOpt || R.lot === 1 ? 1 : 0.15), label: R.lot > 1 ? `${q} qty (lot ${R.lot})` : "" }; },
@@ -358,10 +358,12 @@
     R.k++; if (R.k > 3) { R.k = 0; R.ci++; R.snap = null; R.fresh = false; if (!quiet) R.eq.push(equity()); }
     return true;
   }
+  // price rounding: crypto / FX use their own tick (FX has 5 decimals), NSE the 0.05 tick
+  const tk = (p) => (R && R.crypto ? Crypto.tk(R.sym, p) : N.tick(p));
   const bucket = (t) => { const tf = R.tf; if (tf === "D") return t; if (tf === "W") { const d = new Date(t), wd = (d.getUTCDay() + 6) % 7; return t - wd * 864e5; }
     const off = R.crypto ? 0 : 555, day = Math.floor(t / 864e5) * 864e5, m = (t - day) / 6e4 - off; return day + (off + Math.floor(m / tf) * tf) * 6e4; };
   const equity = () => R.cash + (R.pos ? (R.px - R.pos.avg) * R.pos.qty * (R.pos.side === "B" ? 1 : -1) * R.mult : 0);
-  const fee = (v) => R && R.crypto ? v * R.mult * 0.0005 : R && R.isOpt ? 20 + v * 0.0012 : Math.min(20, v * 0.0003) + v * (R && R.lot > 1 ? 0.0001 : 0.00035);
+  const fee = (v) => R && R.crypto ? v * R.mult * Crypto.feeRate(R.sym) : R && R.isOpt ? 20 + v * 0.0012 : Math.min(20, v * 0.0003) + v * (R && R.lot > 1 ? 0.0001 : 0.00035);
   const sideName = (s) => (s === "B" ? "Buy" : "Sell"), typeName = { MKT: "Market", LMT: "Limit", SLM: "Stop (SL-M)" };
   // pending orders: Limit buys fill at/below price, Limit sells at/above. Stop buys trigger at/above, Stop sells at/below.
   function fills(px, gap) {
@@ -432,13 +434,13 @@
   // order ticket: always available, even with an open position (a Sell reduces / closes / reverses a long)
   function ticket() {
     const t = $("#pTicket", el); if (!t || !R) return; const px = R.px || R.base[R.from].o, side = R.side, p = R.pos, ty = R.otype;
-    const unit = N.tick(px * (R.intr ? 0.002 : 0.02));
-    if (ty !== "MKT" && R.oprice == null) R.oprice = N.tick(ty === "LMT" ? (side === "B" ? px - unit : px + unit) : side === "B" ? px + unit : px - unit);
+    const unit = tk(px * (R.intr ? 0.002 : 0.02));
+    if (ty !== "MKT" && R.oprice == null) R.oprice = tk(ty === "LMT" ? (side === "B" ? px - unit : px + unit) : side === "B" ? px + unit : px - unit);
     const hint = p && p.side !== side ? `<div class="note am">This ${sideName(side).toLowerCase()} order will reduce or close your ${p.side === "B" ? "long" : "short"} of ${p.qty}.</div>` : "";
     t.innerHTML = `<div class="bs ${side === "B" ? "buy" : "sell"}"><button data-s="B">BUY</button><button data-s="S">SELL</button></div>
       <div class="tk-sym"><b>${R.title}</b> <span class="ltpx mono">${N.px(px)}</span></div>
       <label>Order type</label><div class="seg sm full" id="oty">${Object.entries(typeName).map(([k, n]) => `<button data-t="${k}" class="${k === ty ? "on" : ""}">${n}</button>`).join("")}</div>
-      ${ty !== "MKT" ? `<label>${ty === "LMT" ? "Limit price" : "Trigger price"}</label><input id="opx" type="number" step="0.05" value="${R.oprice}">` : ""}
+      ${ty !== "MKT" ? `<label>${ty === "LMT" ? "Limit price" : "Trigger price"}</label><input id="opx" type="number" step="${R.crypto ? Math.pow(10, -(Crypto.LIST[R.sym].dp || 2)) : 0.05}" value="${R.oprice}">` : ""}
       <label>${R.crypto ? `Contracts (1 = ${Crypto.LIST[R.sym].cs} ${Crypto.LIST[R.sym].unit})` : R.lot > 1 ? `Lots (${R.lot} units each)` : "Quantity"}</label><div class="stepper"><button data-q="-">−</button><input id="pq" type="number" value="${R.lot > 1 ? R.qty / R.lot : R.qty}" min="1"><button data-q="+">+</button></div>
       <div class="pl2"><button class="chip ${R.plan.sl != null ? "r" : ""}" id="pSL">${R.plan.sl != null ? "SL " + N.px(R.plan.sl) + " ✕" : "+ Stop loss"}</button><button class="chip ${R.plan.tp != null ? "g" : ""}" id="pTP">${R.plan.tp != null ? "Target " + N.px(R.plan.tp) + " ✕" : "+ Target"}</button></div>
       ${hint}
@@ -448,11 +450,11 @@
     q.oninput = () => (R.qty = getQ());
     $$(".bs button", t).forEach((b) => (b.onclick = () => { R.side = b.dataset.s; R.plan = { sl: null, tp: null }; R.oprice = null; ticket(); lines(); }));
     $$("#oty button", t).forEach((b) => (b.onclick = () => { R.otype = b.dataset.t; R.oprice = null; ticket(); }));
-    const op = $("#opx", t); op && (op.oninput = () => (R.oprice = N.tick(+op.value)));
+    const op = $("#opx", t); op && (op.oninput = () => (R.oprice = tk(+op.value)));
     $$("[data-q]", t).forEach((b) => (b.onclick = () => { const step = R.lot > 1 || R.crypto ? 1 : Math.max(1, Math.round((+q.value || 1) * 0.1)); q.value = Math.max(1, (+q.value || 1) + (b.dataset.q === "+" ? step : -step)); R.qty = getQ(); }));
     const ref = () => (ty === "MKT" ? px : R.oprice);
-    $("#pSL", t).onclick = () => { R.plan.sl = R.plan.sl != null ? null : N.tick(side === "B" ? ref() - unit : ref() + unit); ticket(); lines(); };
-    $("#pTP", t).onclick = () => { R.plan.tp = R.plan.tp != null ? null : N.tick(side === "B" ? ref() + unit * 2 : ref() - unit * 2); ticket(); lines(); };
+    $("#pSL", t).onclick = () => { R.plan.sl = R.plan.sl != null ? null : tk(side === "B" ? ref() - unit : ref() + unit); ticket(); lines(); };
+    $("#pTP", t).onclick = () => { R.plan.tp = R.plan.tp != null ? null : tk(side === "B" ? ref() + unit * 2 : ref() - unit * 2); ticket(); lines(); };
     $("#place", t).onclick = () => { if (R.ci > R.to) return N.toast("Replay finished", "err"); R.qty = getQ(); R.px = R.px || px; R.t = R.t || R.base[R.ci].t;
       const e0 = ty === "MKT" ? R.px : R.oprice;
       if (R.plan.sl != null) { const e = Bracket.check({ side }, "sl", R.plan.sl, e0); if (e) return N.toast(e, "err"); }
