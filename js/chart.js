@@ -348,13 +348,13 @@
     tag(y, text, bg, fg) { const g = this.ctx; g.font = "11px ui-sans-serif,system-ui"; g.fillStyle = bg; g.fillRect(this.pw, y - 9, AXW, 18); g.fillStyle = fg; g.textBaseline = "middle"; g.fillText(text, this.pw + 5, y); }
     drawLine(l) {
       const g = this.ctx, pw = this.pw, mh = this.mh; let y = this.yOf(l.price); const off = y < 10 ? -1 : y > mh - 10 ? 1 : 0; y = Math.max(10, Math.min(mh - 10, y));
+      // the label is an outlined box with no fill, so candles behind it stay visible; the line stops at the box edges
+      const txt = (off ? (off < 0 ? "▲ " : "▼ ") : "") + (l.label || ""); g.font = "600 11px ui-sans-serif,system-ui"; const tw = g.measureText(txt).width + 26, x = pw - tw - 8, yy = Math.round(y) + 0.5;
       g.strokeStyle = l.color; g.lineWidth = l.bold ? 2 : 1.3; g.setLineDash(l.dash ? [6, 4] : []);
-      if (!off) { g.beginPath(); g.moveTo(0, Math.round(y) + 0.5); g.lineTo(pw, Math.round(y) + 0.5); g.stroke(); }
-      g.setLineDash([]); g.lineWidth = 1;
-      const txt = (off ? (off < 0 ? "▲ " : "▼ ") : "") + (l.label || ""); g.font = "600 11px ui-sans-serif,system-ui"; const tw = g.measureText(txt).width + 26, x = pw - tw - 8;
-      g.fillStyle = l.color; roundRect(g, x, y - 10, tw, 20, 5); g.fill();
-      g.fillStyle = "#0a0e15"; g.textBaseline = "middle"; g.fillText(txt, x + 18, y);
-      if (l.draggable || l.bracket) { g.fillStyle = "rgba(10,14,21,.55)"; for (let k = 0; k < 3; k++) { g.fillRect(x + 6, y - 5 + k * 4, 7, 1.6); } }
+      if (!off) { g.beginPath(); g.moveTo(0, yy); g.lineTo(x - 2, yy); g.moveTo(x + tw + 2, yy); g.lineTo(pw, yy); g.stroke(); }
+      g.setLineDash([]); g.lineWidth = 1.2; roundRect(g, x + 0.5, Math.round(y - 10) + 0.5, tw, 20, 5); g.stroke(); g.lineWidth = 1;
+      g.save(); g.shadowColor = "rgba(0,0,0,.95)"; g.shadowBlur = 3; g.fillStyle = l.color; g.textBaseline = "middle"; g.fillText(txt, x + 18, y); g.restore();
+      if (l.draggable || l.bracket) { g.fillStyle = l.color; g.globalAlpha = 0.8; for (let k = 0; k < 3; k++) { g.fillRect(x + 6, y - 5 + k * 4, 7, 1.6); } g.globalAlpha = 1; }
       this.tag(y, this.fp(l.price), l.color, "#0a0e15");
     }
     drawGhost(l, price) {

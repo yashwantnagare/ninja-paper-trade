@@ -8,6 +8,10 @@
   const LOCKMSG = () => `Free covers the last ${NPlans.PLANS.free.replaySessions} market days. Plus opens the last 15 days, and Pro opens the whole year.`;
   const stkDates = () => N.daily("NIFTY").slice(-250).map((b) => N.ymd(b.t));
   let el, chart, R = null, raf = null;
+  // Back button: a running replay is a sub-view of Practice, so Back leaves it (report first if you traded) instead of the app
+  let navH = null;
+  const navOn = () => { if (!navH && !isC(cfg.inst) && window.App && App.sub) navH = App.sub(() => { navH = null; if (R && (R.trades.length || R.pos)) report(true); else setup(); }); };
+  const navOff = () => { const h = navH; navH = null; h && h.done(); };
   const cfg = N.load("pcfg2", { inst: "NIFTY", day: null, days: 1, tf: 5, sym: "RELIANCE", sday: null, blind: false });
   const isC = (s) => !!(window.Crypto && Crypto.is(s));
   if (!IDX[cfg.inst] && cfg.inst !== "STOCK") cfg.inst = "NIFTY";
@@ -32,7 +36,7 @@
   const stkDays = (sym) => stkBars(sym).map((b) => N.ymd(b.t)).filter((d) => d <= N.CUTOFF);
   const lastYear = (u) => { const L = u === "STOCK" ? stkDays(cfg.sym) : daysOf(u), lim = N.ymd(N.dayMs(L[L.length - 1]) - 5 * 366 * 864e5); return L.filter((d) => d >= lim); };
   function setup() {
-    stop(); if (chart) { chart.destroy(); chart = null; } R = null;
+    navOff(); stop(); if (chart) { chart.destroy(); chart = null; } R = null;
     if (!IDX[cfg.inst] && !isStk()) cfg.inst = "NIFTY";
     const fno = Opt.stocks().sort(); if (isStk() && !fno.includes(cfg.sym)) cfg.sym = fno.includes("RELIANCE") ? "RELIANCE" : fno[0];
     if (isStk()) needHist(cfg.sym);
@@ -49,7 +53,7 @@
         <p class="note">Stocks have daily candles here (one candle a day), and monthly expiries only.</p></div>` : ""}
       <div class="card pl-day"><label for="pld">Day</label><input type="date" id="pld" min="${D[0]}" max="${D[D.length - 1]}" value="${cfg.day}">
         <div class="chips"><button class="chip" data-q="0">Latest day</button><button class="chip" data-q="5">A week back</button><button class="chip" data-q="21">A month back</button><button class="chip" data-q="r">🎲 Random day</button></div></div>
-      <div id="plChain"></div></div>`;
+      <div id="plCoach"></div><div id="plChain"></div></div>`;
     const pickSym = (v) => { v = v.trim().toUpperCase(); if (!fno.includes(v)) return N.toast("Pick an F&O stock from the list", "err"); cfg.sym = v; const L = lastYear("STOCK"); if (!L.includes(cfg.day)) cfg.day = L[Math.max(0, L.length - 22)]; N.save("pcfg2", cfg); setup(); toChain(); };
     const si = $("#pls", el); si && (si.onchange = () => pickSym(si.value)); $$("[data-sy]", el).forEach((b) => (b.onclick = () => pickSym(b.dataset.sy)));
     $$("[data-i]", el).forEach((b) => (b.onclick = () => { cfg.inst = b.dataset.i; const L = lastYear(cfg.inst); if (cfg.inst === "STOCK") cfg.day = L[Math.max(0, L.length - 22)]; else if (!L.includes(cfg.day)) cfg.day = L.find((d) => d >= cfg.day) || L[L.length - 1]; cfg.ei = 0; N.save("pcfg2", cfg); setup(); toChain(); }));
@@ -57,6 +61,7 @@
       cfg.day = v; N.save("pcfg2", cfg); setup(); toChain(); };
     $$("[data-q]", el).forEach((b) => (b.onclick = () => { const q = b.dataset.q; cfg.day = q === "r" ? D[Math.floor(Math.random() * D.length)] : D[Math.max(0, D.length - 1 - +q)]; N.save("pcfg2", cfg); setup(); toChain(); }));
     $$("[data-why]", el).forEach((a) => (a.onclick = () => Why.open(a.dataset.why)));
+    window.Coach && Coach.card($("#plCoach", el));
     pchain();
   }
   const refreshIdx = () => $$(".pl-i[data-i]", el).forEach((b) => { const k = b.dataset.i; if (!IDX[k] || !N.intraLoaded(k, cfg.day)) return; const x = N.intra(k, cfg.day, cfg.day)[0], sm = b.querySelector("small"); if (x && sm) sm.textContent = N.px(x.o) + " at open"; });
@@ -70,24 +75,42 @@
       const want = cfg.inst + cfg.day; Ent.loadDays(cfg.inst, [cfg.day]).then(() => { if (want === cfg.inst + cfg.day && N.intra(cfg.inst, cfg.day, cfg.day).length) { pchain(); $$(".pl-i", el).length && refreshIdx(); } })
         .catch((e) => { box.innerHTML = `<div class="card"><div class="empty">${N.esc(e.message)}</div></div>`; }); return; }
     const b0 = bars[0], S = b0.o, t = b0.t, spec = Opt.spec(und), exps = Opt.exps(und, t, 2); if (!(cfg.ei >= 0 && cfg.ei < exps.length)) cfg.ei = 0;
-    const exp = exps[cfg.ei], iv = Opt.ivAt(und, t), atm = NOpt.atmStrike(S, spec.step), dte = (exp - t) / 864e5, ks = []; for (let k = -10; k <= 10; k++) ks.push(atm + k * spec.step);
-    const pc = N.prevClose(und, cfg.day), ch = pc ? ((S - pc) / pc) * 100 : 0;
-    const row = (K) => { const c = NOpt.price(S, K, t, exp, iv, "CE"), p = NOpt.price(S, K, t, exp, iv, "PE");
-      return `<tr class="${K === atm ? "atm" : ""}"><td class="px ${K < S ? "itm" : ""}"><button data-k="${K}" data-t="CE">${N.px(NOpt.tick(c.p))}</button></td><td class="k">${K}${K === atm ? "<small>ATM</small>" : ""}</td><td class="px ${K > S ? "itm" : ""}"><button data-k="${K}" data-t="PE">${N.px(NOpt.tick(p.p))}</button></td></tr>`; };
-    box.innerHTML = `<div class="card pl-chain">
+    const exp = exps[cfg.ei], iv = Opt.ivAt(und, t), atm = NOpt.atmStrike(S, spec.step), dte = (exp - t) / 864e5;
+    // compact like a live broker's chain: 5 strikes either side of ATM, "more strikes" opens 10 a side
+    const span = cfg.chainAll ? 10 : 5, ks = []; for (let k = -span; k <= span; k++) ks.push(atm + k * spec.step);
+    const gk = cfg.gk || "dt", bmode = !!cfg.bmode && !isStk() && !!window.Basket, pc = N.prevClose(und, cfg.day), ch = pc ? ((S - pc) / pc) * 100 : 0;
+    const em = S * iv * Math.sqrt(Math.max(dte, 0.02) / 365); // one standard deviation move by expiry, from the volatility
+    const G = { dt: [["d", "Δ", (x) => x.toFixed(2)], ["th", "θ", (x) => x.toFixed(1)]], gv: [["g", "Γ", (x) => x.toFixed(4)], ["vg", "Vega", (x) => x.toFixed(1)]], off: [] }[gk] || [];
+    const gcells = (o, itm, rev) => (rev ? G.slice().reverse() : G).map(([k, , f]) => `<td class="gk${itm ? " itm" : ""}">${f(o[k])}</td>`).join("");
+    let spotDone = false;
+    const row = (K) => { const c = NOpt.price(S, K, t, exp, iv, "CE"), p = NOpt.price(S, K, t, exp, iv, "PE"), kiv = NOpt.smile(iv, S, K);
+      let pre = ""; if (!spotDone && K > S) { spotDone = true; pre = `<tr class="spot"><td colspan="${3 + G.length * 2}"><span>Spot ${N.px(S)}</span></td></tr>`; }
+      return pre + `<tr class="${K === atm ? "atm" : ""}">${gcells(c, K < S)}<td class="px ${K < S ? "itm" : ""}"><button data-k="${K}" data-t="CE">${N.px(NOpt.tick(c.p))}</button></td><td class="k">${K}<small>${K === atm ? "ATM · " : ""}IV ${(kiv * 100).toFixed(1)}</small></td><td class="px ${K > S ? "itm" : ""}"><button data-k="${K}" data-t="PE">${N.px(NOpt.tick(p.p))}</button></td>${gcells(p, K > S, true)}</tr>`; };
+    const gh = (rev) => (rev ? G.slice().reverse() : G).map(([, n]) => `<th>${n}</th>`).join("");
+    box.innerHTML = `<div class="card pl-chain pro-chain">
       <div class="pl-ch-head"><div><div class="k">${isStk() ? N.esc(N.name(und)) : IDX[cfg.inst].t} · ${N.fmtDate(t, true)} · 9:15 open</div><div class="big-v">${N.px(S)} <small class="${N.cls(ch)}">${N.pct(ch)}</small></div></div>
         <div class="seg sm" id="plE">${exps.map((e, i) => `<button data-v="${i}" class="${i === cfg.ei ? "on" : ""}">${i ? "Next" : "Nearest"} · ${NOpt.expName(e)}</button>`).join("")}</div></div>
-      <p class="note">${dte.toFixed(1)} days to expiry · ${isStk() ? "volatility" : "India VIX"} ${(iv * 100).toFixed(1)}% · lot ${spec.lot}. Tap a price to start trading that option.</p>
-      <div class="oc-tbl pl-oc"><table><tr class="hd"><th class="ce">CALL (CE)</th><th>Strike</th><th class="pe">PUT (PE)</th></tr>${ks.map(row).join("")}</table></div>
-      <button class="btn big full" id="plFut">📈 Or trade ${isStk() ? N.esc(und) + " shares" : IDX[cfg.inst].t + " itself (futures)"}</button>
-      <p class="note">${isStk() ? "Share prices are real." : "Index prices and India VIX are real."} Option prices are estimated from them, not exchange quotes <a data-why="optdata">why?</a>.</p></div>`;
+      <div class="oc-stats"><span><small>To expiry</small><b>${dte.toFixed(1)}d</b></span><span><small>${isStk() ? "Volatility" : "India VIX"}</small><b>${(iv * 100).toFixed(1)}%</b></span><span><small>Expected move</small><b>±${Math.round(em).toLocaleString("en-IN")}</b></span><span><small>Lot</small><b>${spec.lot}</b></span></div>
+      <div class="oc-tools"><div class="seg sm" id="plMode"><button data-v="0" class="${bmode ? "" : "on"}">Single option</button><button data-v="1" class="${bmode ? "on" : ""}">🧺 Basket</button></div>
+        <div class="seg sm" id="plGk" title="Option Greeks"><button data-v="dt" class="${gk === "dt" ? "on" : ""}">Δ θ</button><button data-v="gv" class="${gk === "gv" ? "on" : ""}">Γ Vega</button><button data-v="off" class="${gk === "off" ? "on" : ""}">Price</button></div></div>
+      ${bmode ? `<div id="plBasket"></div>` : `<p class="note">Tap a price to trade that option, or switch to <b>Basket</b> to build a straddle, strangle or any multi-leg strategy.</p>`}
+      <div class="oc-tbl pl-oc oc-compact"><table><tr class="hd"><th class="ce" colspan="${1 + G.length}">CALLS</th><th>Strike</th><th class="pe" colspan="${1 + G.length}">PUTS</th></tr>
+        ${G.length ? `<tr class="hd2">${gh()}<th>LTP</th><th></th><th>LTP</th>${gh(true)}</tr>` : ""}${ks.map(row).join("")}</table></div>
+      <button class="btn sm ghost full oc-more" id="plMore">${cfg.chainAll ? "Show fewer strikes" : "Show more strikes"}</button>
+      ${bmode ? "" : `<button class="btn big full" id="plFut">📈 Or trade ${isStk() ? N.esc(und) + " shares" : IDX[cfg.inst].t + " itself (futures)"}</button>`}
+      <p class="note">${isStk() ? "Share prices are real." : "Index prices and India VIX are real."} Option prices and Greeks are estimated from them (Black-Scholes), not exchange quotes <a data-why="optdata">why?</a>. Δ = how much the option moves for a 1-point move · θ = time decay per day in ₹ per unit · Γ = how fast Δ changes · Vega = move for 1% more volatility.</p></div>`;
     $$("#plE button", box).forEach((b) => (b.onclick = () => { cfg.ei = +b.dataset.v; N.save("pcfg2", cfg); pchain(); }));
+    $$("#plGk button", box).forEach((b) => (b.onclick = () => { cfg.gk = b.dataset.v; N.save("pcfg2", cfg); pchain(); }));
+    $$("#plMode button", box).forEach((b) => (b.onclick = () => { if (b.dataset.v === "1" && isStk()) return N.toast("Basket orders work on Nifty, Bank Nifty and Sensex (they need minute data).", "err"); cfg.bmode = b.dataset.v === "1"; N.save("pcfg2", cfg); pchain(); }));
+    $("#plMore", box).onclick = () => { cfg.chainAll = !cfg.chainAll; N.save("pcfg2", cfg); pchain(); };
+    const ctx = { und, day: cfg.day, t, S, exp, iv, lot: spec.lot, step: spec.step, atm, title: IDX[cfg.inst] ? IDX[cfg.inst].t : und };
+    if (bmode) Basket.tray($("#plBasket", box), ctx);
     const go = (o) => { if (isStk()) { Object.assign(cfg, { sday: cfg.day, sopt: o ? { type: o.type, K: o.K, exp } : null, autoplay: true }); N.save("pcfg2", cfg);
         return start().catch((e) => { if (!e.locked) N.toast(e.message, "err"); setup(); }); }
       Object.assign(cfg, { days: 1, blind: false, instr: o ? o.type : "FUT", off: 0, optK: o ? o.K : null, optExp: o ? exp : null, autoplay: true }); N.save("pcfg2", cfg);
       start().catch((e) => { if (!e.locked) N.toast(e.message, "err"); setup(); }); };
-    $$(".px button", box).forEach((b) => (b.onclick = () => go({ K: +b.dataset.k, type: b.dataset.t })));
-    $("#plFut", box).onclick = () => go(null);
+    $$(".px button", box).forEach((b) => (b.onclick = () => { if (bmode) return Basket.add(ctx, +b.dataset.k, b.dataset.t); go({ K: +b.dataset.k, type: b.dataset.t }); }));
+    const fb = $("#plFut", box); fb && (fb.onclick = () => go(null));
     $$("[data-why]", box).forEach((a) => (a.onclick = () => Why.open(a.dataset.why)));
   }
   function inst(id, t, sub, d) { return `<div class="icard tilt" data-i="${id}"><span class="badge free">FREE · REAL DATA</span><span class="sel">✓ Selected</span><h3>${t}</h3><div class="sub">${sub}</div><p>${d}</p></div>`; }
@@ -222,7 +245,8 @@
   const TFS_I = [[1, "1m"], [3, "3m"], [5, "5m"], [15, "15m"], [30, "30m"], [60, "1h"]], TFS_D = [["D", "1D"], ["W", "1W"]];
   const tfName = (tf) => (tf === "D" ? "1D" : tf === "W" ? "1W" : tf >= 60 ? tf / 60 + "h" : tf + "m");
   async function start() {
-    let base, from, to, tfKey, title, lot, intr, mult = 1, crypto = false;
+    let base, from, to, tfKey, title, lot, intr, mult = 1, crypto = false, optI = null;
+    navOn();
     if (isC(cfg.inst)) {
       const m = Crypto.LIST[cfg.inst], d0 = N.ymd(N.dayMs(cfg.cday) - 864e5);
       el.innerHTML = `<div class="empty big"><div class="spin"></div>Loading ${m.name} ${m.fx ? "" : "1-minute "}candles for ${N.fmtDate(N.dayMs(cfg.cday), true)}…</div>`;
@@ -243,7 +267,7 @@
           if (c.n >= lim) { App.premium(`${Ent.p.name} includes ${lim} option replay${lim > 1 ? "s" : ""} a day (${lim > 1 ? "used up" : "used"} today). ${Ent.p.tier === "free" ? "Plus gives 5 a day, Pro is unlimited." : "Pro is unlimited."}`); throw Object.assign(new Error("limit"), { locked: true }); }
           c.n++; N.save("optRep", c); }
         const b0 = base[from], sp = Opt.spec(cfg.inst), atm = NOpt.atmStrike(b0.o, sp.step), K = cfg.optK || atm + (cfg.off || 0) * sp.step * (cfg.instr === "CE" ? 1 : -1);
-        const exp = cfg.optExp || Opt.exps(cfg.inst, b0.t, 1)[0]; base = NOpt.optBars(base, K, cfg.instr, exp, (t) => Opt.ivAt(cfg.inst, t)); isOpt = NOpt.symbol(cfg.inst, K, cfg.instr, exp);
+        const exp = cfg.optExp || Opt.exps(cfg.inst, b0.t, 1)[0]; base = NOpt.optBars(base, K, cfg.instr, exp, (t) => Opt.ivAt(cfg.inst, t)); isOpt = NOpt.symbol(cfg.inst, K, cfg.instr, exp); optI = { und: cfg.inst, K, type: cfg.instr, exp };
       }
       title = isOpt || IDX[cfg.inst].t.toUpperCase(); R = { sym: isOpt || cfg.inst, isOpt: !!isOpt, what: `${IDX[cfg.inst].t} · ${cfg.blind ? "hidden day" : N.fmtDay(N.dayMs(cfg.day))}${cfg.days > 1 ? ` +${cfg.days - 1}d` : ""}` };
     } else {
@@ -254,12 +278,12 @@
         const o = cfg.sopt, ivOf = (t) => Opt.ivAt(cfg.sym, t); base = base.filter((b) => b.t <= o.exp && b.t >= o.exp - 75 * 864e5);
         from = Math.max(0, base.findIndex((b) => N.ymd(b.t) >= cfg.sday)); to = base.length - 1;
         base = NOpt.optBars(base.map((b) => ({ ...b, t: b.t + 929 * 6e4 })), o.K, o.type, o.exp, ivOf).map((b) => ({ ...b, t: Math.floor(b.t / 864e5) * 864e5 }));
-        lot = Opt.spec(cfg.sym).lot; title = NOpt.symbol(cfg.sym, o.K, o.type, o.exp); R = { sym: title, isOpt: true, what: `${title} daily from ${N.fmtDay(N.dayMs(cfg.sday))}` };
+        lot = Opt.spec(cfg.sym).lot; title = NOpt.symbol(cfg.sym, o.K, o.type, o.exp); optI = { und: cfg.sym, K: o.K, type: o.type, exp: o.exp, daily: true }; R = { sym: title, isOpt: true, what: `${title} daily from ${N.fmtDay(N.dayMs(cfg.sday))}` };
       }
     }
     Object.assign(R, { base, from, to, ci: from, k: 0, tf: tfKey, lot, intr, title, speed: N.load("pspeed", 2), playing: false, cash: N.CAPITAL, pos: null, orders: [], oid: 1, trades: [], eq: [], side: "B", qty: lot, otype: "MKT", tab: "pos",
       habits: { noSL: 0, widened: 0, revenge: 0, lastLossAt: -99 }, disp: [], snap: null, fresh: false, blind: (!!IDX[cfg.inst] || crypto) && cfg.blind, mult, crypto });
-    R.disp = N.aggregate(base.slice(0, from), tfKey);
+    R.disp = N.aggregate(base.slice(0, from), tfKey); R.opt = optI;
     const tfs = intr ? TFS_I : TFS_D;
     el.innerHTML = `
       <div class="p-run">
@@ -383,7 +407,7 @@
     const idx = R.ci; if (idx - R.habits.lastLossAt <= 3) { R.habits.revenge++; coach("You jumped back in right after a loss. Take a breath: revenge trades are how small losses grow.", "warn"); }
     R.cash -= fee(price * qty);
     if (R.pos) { const q = R.pos; q.avg = (q.avg * q.qty + price * qty) / (q.qty + qty); q.qty += qty; if (sl != null) q.sl = sl, q.hadSL = true; if (tp != null) q.tp = tp; }
-    else { R.pos = { side, qty, avg: price, sl: sl ?? null, tp: tp ?? null, sl0: sl ?? null, tp0: tp ?? null, i: idx, t: R.t, hadSL: sl != null, widened: 0, mult: R.mult }; }
+    else { R.pos = { side, qty, avg: price, sl: sl ?? null, tp: tp ?? null, sl0: sl ?? null, tp0: tp ?? null, i: idx, t: R.t, hadSL: sl != null, widened: 0, mult: R.mult, rev: idx - R.habits.lastLossAt <= 3 }; }
     R.plan = { sl: null, tp: null };
     if (R.pos.sl == null) setTimeout(() => { if (R && R.pos && R.pos.sl == null) coach("No stop loss yet. Drag the gold entry line down (for a buy) to set one.", "warn"); }, 1200);
     if (why) coach(why + ".");
@@ -393,6 +417,7 @@
     const p = R.pos; if (!p) return; qty = Math.min(qty, p.qty);
     const pnl = (price - p.avg) * qty * (p.side === "B" ? 1 : -1) * R.mult; R.cash += pnl - fee(price * qty);
     R.trades.unshift({ side: p.side, qty, entry: p.avg, exit: price, pnl, reason, i1: p.i, i2: R.ci, t1: p.t, t: R.t, hadSL: p.hadSL, widened: p.widened });
+    window.Coach && Coach.add(coachRec(p, qty, price, pnl, reason), { pause: () => { if (R) { R.playing = false; syncPlay(); } } });
     window.Journal && Journal.add({ src: "Replay", sym: R.title, side: p.side, qty, entry: p.avg, exit: price, pnl, fees: fee(p.avg * qty) + fee(price * qty), sl: p.sl0 ?? p.sl, tp: p.tp0 ?? p.tp, tIn: p.t, tOut: R.t, reason, hadSL: p.hadSL });
     if (!p.hadSL) R.habits.noSL++; if (pnl < 0) R.habits.lastLossAt = R.ci;
     p.qty -= qty; if (p.qty <= 0) R.pos = null;
@@ -401,6 +426,25 @@
     lines(); ticket(); dock();
   }
   const close = (price, reason) => R.pos && closeQty(R.pos.qty, price, reason);
+  // what the trade looked like while it was open (best / worst / close P&L of every candle), for the coach's what-ifs.
+  // Only candles that have already played are used, so nothing about the future of the replay leaks out.
+  function coachRec(p, qty, price, pnl, reason) {
+    const s = p.side === "B" ? 1 : -1, m = qty * R.mult * s, path = [], end = Math.min(R.ci, R.to);
+    for (let i = p.i; i <= end; i++) { const b = R.base[i], live = i === R.ci; const hi = live ? R.px : b.h, lo = live ? R.px : b.l, c = live ? R.px : b.c;
+      const a = (hi - p.avg) * m, z = (lo - p.avg) * m; path.push([Math.min(a, z), Math.max(a, z), (c - p.avg) * m]); }
+    if (path.length) path[path.length - 1][2] = (price - p.avg) * m;
+    return { src: "Replay", sym: R.title, side: p.side, qty, entry: p.avg, exit: price, pnl, fees: fee(p.avg * qty) + fee(price * qty), reason, hadSL: p.hadSL, sl0: p.sl0, tp0: p.tp0, widened: p.widened,
+      revenge: !!p.rev, bars: end - p.i + 1, tIn: p.t, tOut: R.t, path, mult: R.mult, opt: !!R.isOpt, intr: R.intr };
+  }
+  // live Greeks of the option you are replaying (Black-Scholes from the real index minute and India VIX)
+  function greeksUpd() {
+    const box = $("#pGk", el); if (!box) return; const o = R && R.opt; if (!o) { box.innerHTML = ""; return; }
+    const b = R.base[Math.min(R.ci, R.to)], S = b.u || b.c, t = o.daily ? Math.floor((R.t || b.t) / 864e5) * 864e5 + 929 * 6e4 : R.t || b.t, iv = Opt.ivAt(o.und, t);
+    const g = NOpt.price(S, o.K, t, o.exp, iv, o.type), left = Math.max(0, o.exp - t) / 864e5, p = R.pos, q = p ? p.qty * (p.side === "B" ? 1 : -1) : 0;
+    const html = `<div class="gk-card"><div class="k">Greeks · live</div><div class="gk-grid"><div><small>Delta</small><b>${g.d.toFixed(2)}</b></div><div><small>Theta /day</small><b class="neg">${g.th.toFixed(1)}</b></div><div><small>Gamma</small><b>${g.g.toFixed(4)}</b></div><div><small>Vega</small><b>${g.vg.toFixed(1)}</b></div><div><small>IV</small><b>${(NOpt.smile(iv, S, o.K) * 100).toFixed(1)}%</b></div><div><small>Expiry in</small><b>${left >= 1 ? left.toFixed(1) + "d" : Math.round(left * 24 * 60) + "m"}</b></div></div>
+      ${p ? `<div class="gk-pos">Your position: <b>${q > 0 ? "+" : ""}${Math.round(q * g.d)}</b> delta (moves like ${Math.abs(Math.round(q * g.d))} ${N.esc(o.und)} units) · time decay <b class="${N.cls(q * g.th)}">${N.srs(q * g.th)}</b> a day</div>` : `<div class="gk-pos">θ is what one unit loses to time each day if nothing else moves.</div>`}</div>`;
+    if (box._h !== html) { box._h = html; box.innerHTML = html; }
+  }
   function setLevel(kind, price) {
     const p = R.pos; if (!p) return; const err = Bracket.check(p, kind, price, R.px); if (err) return N.toast(err, "err");
     if (kind === "sl" && p.sl != null && (p.side === "B" ? price < p.sl : price > p.sl)) { p.widened++; R.habits.widened++; coach("You moved your stop loss further away. That turns a small loss into a big one. Most losing traders do exactly this.", "warn"); }
@@ -430,6 +474,7 @@
     $("#eq", el).innerHTML = R.eq.length > 2 ? N.spark(R.eq.filter((_, i) => i % Math.ceil(R.eq.length / 200) === 0).concat(equity()), 260, 40) : "";
     $$(".livepl", el).forEach((x) => { if (!R.pos) return; const v = (R.px - R.pos.avg) * R.pos.qty * (R.pos.side === "B" ? 1 : -1); x.textContent = N.srs(v * R.mult); x.className = "livepl " + N.cls(v); });
     $$(".ltpx", el).forEach((x) => (x.textContent = N.px(R.px || R.base[R.from].o)));
+    greeksUpd();
   }
   // order ticket: always available, even with an open position (a Sell reduces / closes / reverses a long)
   function ticket() {
@@ -445,7 +490,7 @@
       <div class="pl2"><button class="chip ${R.plan.sl != null ? "r" : ""}" id="pSL">${R.plan.sl != null ? "SL " + N.px(R.plan.sl) + " ✕" : "+ Stop loss"}</button><button class="chip ${R.plan.tp != null ? "g" : ""}" id="pTP">${R.plan.tp != null ? "Target " + N.px(R.plan.tp) + " ✕" : "+ Target"}</button></div>
       ${hint}
       <button class="btn big full ${side === "B" ? "buy" : "sell"}" id="place">${ty === "MKT" ? `${sideName(side)} at market` : `Place ${sideName(side).toLowerCase()} ${ty === "LMT" ? "limit" : "stop"} order`}</button>
-      ${p ? `<div class="two" style="margin-top:8px"><button class="btn sm danger" id="xall">Exit all</button>${p.qty >= 2 * (R.lot > 1 ? R.lot : 1) ? `<button class="btn sm" id="xhalf">Exit half</button>` : ""}<button class="btn sm" id="rev">Reverse</button></div>` : ""}`;
+      ${p ? `<div class="two" style="margin-top:8px"><button class="btn sm danger" id="xall">Exit all</button>${p.qty >= 2 * (R.lot > 1 ? R.lot : 1) ? `<button class="btn sm" id="xhalf">Exit half</button>` : ""}<button class="btn sm" id="rev">Reverse</button></div>` : ""}<div id="pGk"></div>`; greeksUpd();
     const q = $("#pq", t), getQ = () => Math.max(1, Math.round(+q.value || 1)) * (R.lot > 1 ? R.lot : 1);
     q.oninput = () => (R.qty = getQ());
     $$(".bs button", t).forEach((b) => (b.onclick = () => { R.side = b.dataset.s; R.plan = { sl: null, tp: null }; R.oprice = null; ticket(); lines(); }));
@@ -508,7 +553,7 @@
       <div class="eqbig">${R.eq.length > 2 ? N.spark(R.eq.filter((_, i) => i % Math.ceil(R.eq.length / 300) === 0), 520, 90) : ""}</div>
       <div class="k">Coach notes <small class="note">(the grade is for your habits, not your profit)</small></div><ul class="tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>
       ${R.trades.length ? `<table class="tbl"><tr><th class="l">#</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th class="l">Exit by</th><th>P&L</th></tr>${R.trades.slice().reverse().map((t, i) => `<tr><td class="l">${i + 1}</td><td>${t.side === "B" ? "Long" : "Short"}</td><td>${t.qty}</td><td>${N.px(t.entry)}</td><td>${N.px(t.exit)}</td><td class="l">${t.reason}</td><td class="${N.cls(t.pnl)}">${N.srs(t.pnl)}</td></tr>`).join("")}</table>` : ""}
-      <div class="two"><button class="btn primary" id="again">↻ Replay the same ${R.intr ? "day" : "period"}</button><button class="btn" id="newp">Pick another</button>${leaving ? "" : `<button class="btn ghost" id="keep">Keep looking at the chart</button>`}</div></div>`, { cls: "wide" });
+      <div class="two"><button class="btn primary" id="again">↻ Replay the same ${R.intr ? "day" : "period"}</button><button class="btn" id="newp">Pick another</button>${leaving ? "" : `<button class="btn ghost" id="keep">Keep looking at the chart</button>`}</div></div>`, { cls: "wide", onClose: leaving ? () => setup() : null });
     $("#again", m.el).onclick = () => { m.close(); start(); };
     $("#newp", m.el).onclick = () => { m.close(); setup(); };
     const k = $("#keep", m.el); k && (k.onclick = () => m.close());
