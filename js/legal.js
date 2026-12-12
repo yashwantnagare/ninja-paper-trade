@@ -4,9 +4,9 @@
 (function () {
   const CO = {
     name: "[YOUR NAME / BUSINESS NAME]", addr: "[REGISTERED ADDRESS], India", email: "[SUPPORT EMAIL]",
-    gro: "[GRIEVANCE OFFICER NAME]", groMail: "[GRIEVANCE EMAIL]", city: "[CITY]", updated: "6 December 2026",
+    gro: "[GRIEVANCE OFFICER NAME]", groMail: "[GRIEVANCE EMAIL]", city: "[CITY]", updated: "11 December 2026",
   };
-  const TOS_V = "2026.12.08";
+  const TOS_V = "2026.12.11";
   const app = "NINJA PAPER TRADE";
 
   const TERMS = `
@@ -31,14 +31,17 @@
 <h2>4. Prices, market data and their limits</h2>
 <p>4.1 <b>All prices on the Platform may differ from actual exchange prices.</b> Prices, charts, option premiums, option Greeks, implied volatility, lot sizes, expiry dates, holiday calendars, margins, charges and every other number on the Platform are provided for learning only. They may be delayed, approximated, modelled, rounded, incomplete, stale, out of order or simply wrong.</p>
 <p>4.2 Option premiums for past days and for times when a live feed is not available are estimated by a pricing model from the price of the underlying index or stock, its volatility and the time left to expiry. They are not exchange-traded prices and can differ materially from what was actually traded. Open interest, volume, bid-ask spreads, liquidity, slippage, circuit limits, freezes and auctions are not, or not fully, simulated.</p>
-<p>4.3 Fills in the simulator follow simplified rules. A simulated order may fill at a price, time or quantity that would not have been possible in the real market, and simulated profits and losses will differ from real results. Past results in replays, backtests or the journal do not indicate or guarantee future results.</p>
+<p>4.2A Many real-world events are left out or simplified, including margin calls and peak-margin rules, physical settlement of stock derivatives, early exercise and assignment, settlement cycles, dividends, splits, bonuses and other corporate actions, exchange holidays announced at short notice, taxes (such as STT, GST and income tax) and the exact charges of any particular broker. Charges shown are approximations.</p>
+<p>4.3 Fills in the simulator follow simplified rules. A simulated order may fill at a price, time or quantity that would not have been possible in the real market, and simulated profits and losses will differ from real results. Past results in replays, backtests or the journal do not indicate or guarantee future results. A backtest applies a fixed rule to past data that is already known, so it can look better than the same rule would do in real time.</p>
 <p>4.4 Where the Platform shows current-day data, it may come from a connection that you set up with your own broker account and keys, for your personal use, and is subject to that broker's terms. We may switch any data source off, delay it, or replace it with end-of-day data at any time, including to comply with the directions of SEBI, a stock exchange or a data vendor.</p>
+<p>4.4A Live prices you see through your own broker connection are for your own personal viewing only. You must not share, rebroadcast, record for others, screen-share, stream or publish them, or use them to give anyone tips, calls or recommendations.</p>
 <p>4.5 Historical market data is sourced from third parties and public sources and is the property of its respective owners. You may view it within the Platform only. You must not copy, download in bulk, scrape, store, resell, redistribute, publish or create a competing product from it.</p>
 <p>4.6 We make no warranty that any data is accurate, complete, timely or fit for any purpose. Do not rely on any number on the Platform for a real trading, tax, accounting or legal decision.</p>
 
 <h2>5. Your account</h2>
 <p>5.1 You may sign in with Google or with your mobile number and a one-time password. You must give true information and keep it current.</p>
 <p>5.2 Your account is personal. Do not share it, sell it or let anyone else use it. You are responsible for everything done through your account and for keeping your device and login secure. Tell us at once at ${CO.email} if you suspect misuse.</p>
+<p>5.2A Your paper trades, journal, watchlist, drawings and settings are kept in the storage of your own browser or app. Clearing that storage, using private browsing, changing device or uninstalling the app can erase them, and we cannot recover them for you. Back up anything you want to keep using the export option where it is offered.</p>
 <p>5.3 We may refuse, suspend or close an account, with or without notice, if we reasonably believe it breaches these Terms, the law, or harms other users, us or the Platform.</p>
 
 <h2>6. Paper money, wallet and bonuses</h2>
@@ -49,23 +52,27 @@
 <p>6.5 We may correct, reverse or reset any balance, position, order or trade that results from an error, a bug, a data problem or misuse.</p>
 
 <h2>7. Free service, market data and your broker</h2>
-<p>7.1 The Platform is an education service and is currently free. We charge nothing and sell nothing today. If we ever offer an optional paid plan, its features and price will be shown before purchase and you will be asked to accept its terms separately; features that are free when you use them will not be taken away from you retrospectively.</p>
-<p>7.2 <b>Market data.</b> Indian exchange price data that comes with the Platform (for replays, backtests, option chains on past days, screeners and charts) is at least 30 days old, in line with SEBI's norms for sharing and using price data for educational purposes (circular of 8 May 2026). It is shown to teach, never to suggest what any security will do next.</p>
+<p>7.1 The Platform is an education service and is currently free. We charge nothing and sell nothing today. If we ever offer an optional paid plan, its features and price will be shown before purchase and you will be asked to accept its terms separately; features that are free when you use them will not be taken away from you retrospectively. Paid plans, if offered, will have their own price, renewal, cancellation and refund terms, shown to you before you pay.</p>
+<p>7.2 <b>Market data.</b> Indian exchange price data that comes with the Platform (for replays, backtests, option chains on past days, screeners and charts) is at least 30 days old, in line with SEBI's revised norms for sharing and using market price data for educational purposes (announced in May 2026 and in force from 1 July 2026), which require a lag of at least 30 days. The app does not show any bundled exchange price newer than that. It is shown to teach, never to suggest what any security will do next.</p>
 <p>7.3 <b>Estimated option prices.</b> Option prices for past days are estimated from the real price of the underlying, its volatility (India VIX for indices) and the time left to expiry. They are not exchange quotes and can differ from what actually traded.</p>
 <p>7.4 <b>Your own broker (optional).</b> You may connect your own broker account's market-data API to see live prices. The key is stored only in the app on your own device, is used only to read prices for your personal use, and is never stored by us. In the mobile app your device talks to your broker directly. On the website, because browsers block web pages from calling broker APIs, each request passes through our relay, which forwards it to your broker and keeps no copy of your key or of the prices. No real order is ever placed through the Platform. Your use of your broker's API is governed by your broker's terms and charges, and you are responsible for complying with them.</p>
-<p>7.5 Crypto and gold prices come from a public market feed and are for practice only.</p>
+<p>7.5 Crypto and gold prices come from a public market data feed (currently Binance's public market-data service, which your device contacts directly) and are for practice only. Crypto and gold are not offered for real trading on the Platform, and nothing here is an offer of any virtual digital asset.</p>
 <h2>8. Acceptable use</h2>
 <p>You agree not to: (a) use the Platform for any unlawful purpose; (b) present simulated results as real trading results, or use screenshots of the Platform to promote any paid tip, advisory, signal or "guaranteed return" service; (c) offer tips, calls or advice to others using the Platform or our name; (d) scrape, crawl, mirror, frame or bulk-download any part of the Platform or its data; (e) reverse engineer, decompile, tamper with, bypass the locks of, or attack the Platform, its servers or its security; (f) create multiple accounts to get more free usage or bonuses; (g) resell, sub-license or share paid access; (h) upload malware or harmful content; (i) impersonate anyone; or (j) do anything that disrupts the Platform or other users.</p>
 
 <h2>9. Intellectual property</h2>
 <p>9.1 The Platform, its software, design, logo, the name ${app}, lessons, text, graphics and the arrangement of data are owned by us or our licensors and are protected by law. We give you a limited, personal, non-exclusive, non-transferable, revocable licence to use the Platform for your own learning, in line with these Terms.</p>
 <p>9.2 Third-party names, indices and marks (for example NIFTY, SENSEX, NSE, BSE and company names) belong to their owners. Their use is descriptive only and does not imply any endorsement, sponsorship or affiliation.</p>
+<p>9.3 Some parts of the Platform, such as fonts and software libraries, are third-party open-source components. Each stays under its own licence, and nothing in these Terms limits the rights that licence gives you.</p>
+<p>9.4 If you send us ideas, suggestions or feedback, we may use them freely without paying you or owing you anything.</p>
 
 <h2>10. Third-party services</h2>
 <p>The Platform relies on third parties (for example Google sign-in, Firebase hosting, Razorpay, app stores, and any broker you connect). We are not responsible for their services, availability, data or terms, and your use of them is at your own risk and under their terms.</p>
+<p>If you download the mobile app from an app store (for example Google Play or the Apple App Store), that store's own terms also apply to the download. The store is not a party to these Terms and is not responsible for the Platform, its content, support or any claim about it; we are.</p>
 
 <h2>11. Availability and changes</h2>
-<p>We provide the Platform on an "as is" and "as available" basis. We may change, add, limit or remove any feature, data set, plan or content, or suspend the Platform for maintenance, at any time. We do not guarantee that the Platform will be uninterrupted, error-free, secure, or that data or progress will never be lost.</p>
+<p>We provide the Platform on an "as is" and "as available" basis. We may change, add, limit or remove any feature, data set, plan or content, or suspend the Platform for maintenance, at any time. We do not guarantee that the Platform will be uninterrupted, error-free, secure, or that data or progress will never be lost. We are not liable for delay or failure caused by events beyond our reasonable control, such as outages of internet, cloud, data or payment providers, natural events or orders of authorities.</p>
+<p>If you find a security problem in the Platform, please tell us privately at ${CO.email} and give us reasonable time to fix it before disclosing it. Do not access, change or delete data that is not yours while testing.</p>
 
 <h2>12. Disclaimer of warranties</h2>
 <p>To the fullest extent permitted by law, we disclaim all warranties, express or implied, including warranties of accuracy, completeness, merchantability, fitness for a particular purpose, non-infringement, and any warranty arising from course of dealing or usage of trade.</p>
@@ -82,10 +89,10 @@
 <p>We handle your personal data as set out in the Privacy Policy, in line with the Digital Personal Data Protection Act, 2023 and the rules made under it.</p>
 
 <h2>16. Suspension and termination</h2>
-<p>You may stop using the Platform and ask us to delete your account at any time. We may suspend or terminate your access under clause 5.3 or clause 8. On termination, your licence ends, and virtual balances, history and unused bonuses may be deleted. Paid periods are refundable only as the Refund and Cancellation Policy allows. Clauses that by their nature should survive (including 2, 4, 6, 9, 12, 13, 14, 18 and 19) survive termination.</p>
+<p>You may stop using the Platform and ask us to delete your account at any time. We may suspend or terminate your access under clause 5.3 or clause 8. On termination, your licence ends, and virtual balances, history and unused bonuses may be deleted. If your account is inactive for a long time, we may delete it after giving you notice by email or in the app, as the Privacy Policy explains. Paid periods are refundable only as the Refund and Cancellation Policy allows. Clauses that by their nature should survive (including 2, 4, 6, 9, 12, 13, 14, 18 and 19) survive termination.</p>
 
 <h2>17. Changes to these Terms</h2>
-<p>We may update these Terms. We will show the new version in the Platform and ask you to accept it again before you continue. If you do not accept, stop using the Platform. The version you accepted, and when, is recorded.</p>
+<p>We may update these Terms. We will show the new version in the Platform and ask you to accept it again before you continue. If you do not accept, stop using the Platform. The version you accepted, and when, is recorded. We may send notices about these Terms, your account or security to the email or mobile number on your account, or show them in the Platform.</p>
 
 <h2>18. Governing law and disputes</h2>
 <p>These Terms are governed by the laws of India. Please contact the Grievance Officer first; most issues are resolved there. Subject to that, and to any consumer forum that has jurisdiction under the Consumer Protection Act, 2019, the courts at ${CO.city} have exclusive jurisdiction.</p>
@@ -104,22 +111,29 @@
 <li><b>Data is for education.</b> NSE/BSE prices that come with the app are at least 30 days old (SEBI's rule for education). Live NSE prices appear only if you connect your own broker. Option prices for past days are estimated, not exchange prices. Fills, slippage, liquidity and charges are simplified.</li>
 <li><b>Real trading is risky.</b> In SEBI's own studies, about 9 out of 10 individual traders in equity futures and options lost money; their average loss was large and loss-makers also paid significant transaction costs. Options can lose 100% of the premium quickly, and option sellers can lose more than the money they put in.</li>
 <li><b>Simulation is not reality.</b> Trading with paper money feels different from trading your own money. Fear, greed, liquidity and real costs change results. Doing well here does not mean you will do well with real money.</li>
-<li><b>Past results do not predict future results.</b> This applies to replays, backtests, screeners and the journal.</li>
+<li><b>Past results do not predict future results.</b> This applies to replays, backtests, screeners and the journal. Backtests know the past in hindsight and can look better than real trading would.</li>
+<li><b>Beware of fake "advisers".</b> We never offer tips, calls, paid groups or managed accounts, and never ask you to send money to trade for you. Anyone who does so in our name is not us.</li>
 <li>If you choose to trade real money, use only a SEBI-registered broker, trade only money you can afford to lose, and consider advice from a SEBI-registered investment adviser.</li>
 </ul>`;
 
   const PRIVACY = `
-<p class="note">Last updated ${CO.updated}. This explains what personal data ${app} collects and why, under the Digital Personal Data Protection Act, 2023.</p>
+<p class="note">Last updated ${CO.updated}. This explains what personal data ${app} collects and why, under the Digital Personal Data Protection Act, 2023 and the Digital Personal Data Protection Rules, 2025. ${CO.name} is the data fiduciary.</p>
 <h2>What we collect</h2><ul>
 <li><b>Account:</b> your name, and your email (Google sign-in) or mobile number (OTP sign-in).</li>
-<li><b>Purchases:</b> plan, amount, date and the payment reference from Razorpay. We never receive your full card, UPI or bank details.</li>
+<li><b>Purchases (only if you ever buy a paid plan):</b> plan, amount, date and the payment reference from Razorpay. We never receive your full card, UPI or bank details.</li>
 <li><b>Usage:</b> plan limits used per day (for example replays and backtests), consent records (Terms version, time, browser), basic security logs.</li>
-<li><b>On your device only:</b> your paper trades, journal, watchlist, drawings and settings are stored in your browser or app storage. They are not sent to us unless a feature says so.</li></ul>
+<li><b>On your device only:</b> your paper trades, journal, watchlist, drawings and settings are stored in your browser or app storage. They are not sent to us unless a feature says so.</li>
+<li><b>Broker keys:</b> if you connect your own broker, its key is stored only on your device. On the website, price requests pass through our relay, which forwards them and keeps no copy of your key or of the prices.</li>
+<li><b>What we do not collect:</b> we do not use advertising or tracking cookies, third-party analytics, your contacts, your precise location or your real brokerage holdings.</li></ul>
+<h2>Services your device contacts directly</h2><p>Some features make your device talk to a third party directly, which means that party sees your IP address and basic device information under its own privacy policy: Binance's public market-data service (crypto prices), your broker (if you connect one in the mobile app), Google (sign-in and, where enabled, app-integrity checks) and Razorpay (only at checkout).</p>
 <h2>Why we use it</h2><p>To sign you in, give you the plan you paid for, prevent misuse, meet tax and legal duties, and answer your support requests. We do not sell your data and we do not use it for third-party advertising.</p>
 <h2>Who we share it with</h2><p>Only processors that run the service for us: Google Firebase (sign-in, database, hosting), Razorpay (payments), and authorities where the law requires it.</p>
-<h2>How long we keep it</h2><p>While your account is active. Payment and tax records are kept for the period the law requires (usually 8 years). Other data is deleted within 90 days of account deletion.</p>
-<h2>Your rights</h2><p>You can ask to access, correct or erase your personal data, withdraw consent, and nominate someone to act for you, by writing to ${CO.groMail}. You may also complain to the Data Protection Board of India.</p>
-<h2>Security</h2><p>Data is encrypted in transit, access is limited, and paid data is checked on the server. No system is perfectly secure; tell us at once if you notice anything unusual.</p>
+<h2>How long we keep it</h2><p>While your account is active. If you stop using your account for a long period, we may delete it after notifying you first. Payment and tax records are kept for the period the law requires (usually 8 years). Other data is deleted within 90 days of account deletion.</p>
+<h2>Your rights</h2><p>You can ask to access a summary of your personal data, correct, complete, update or erase it, withdraw consent (as easily as you gave it), and nominate someone to act for you if you die or become unable to, by writing to ${CO.groMail}. Withdrawing consent does not affect processing done before it. We respond within the time the law sets. If you are not satisfied, you may complain to the Data Protection Board of India.</p>
+<h2>Children</h2><p>${app} is only for people aged 18 or older. We do not knowingly collect personal data of anyone under 18. If you believe a child has given us data, write to ${CO.groMail} and we will delete it.</p>
+<h2>Security</h2><p>Data is encrypted in transit, access is limited, and paid data is checked on the server. No system is perfectly secure; tell us at once if you notice anything unusual. If a personal data breach affects you, we will tell you and the Data Protection Board of India as the law requires, including what happened, what it may mean for you and what we are doing about it.</p>
+<h2>Where data is processed</h2><p>Our service providers may store or process data on servers outside India, where the law allows it.</p>
+<h2>Changes</h2><p>If we change this policy in a way that matters, we will show the new version in the app and, where the law requires, ask for your consent again.</p>
 <h2>Contact</h2><p>Grievance Officer: ${CO.gro}, ${CO.groMail}, ${CO.addr}.</p>`;
 
   const REFUND = `
@@ -127,6 +141,7 @@
 <ul>
 <li>Everything in ${app} is free today. Nothing is sold, so there is nothing to refund or cancel.</li>
 <li>If you were ever charged by anyone claiming to sell ${app}, it was not us. Write to ${CO.email}.</li>
+<li>If we introduce a paid plan later, its refund and cancellation terms will be published here and shown to you before you pay.</li>
 </ul>`;
 
   const FAQ = [
