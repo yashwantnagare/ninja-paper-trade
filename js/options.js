@@ -76,7 +76,7 @@
   // two screens share this code: "options" = Trade tab (indices), "stocks" = Stocks tab (F&O stocks + all stocks)
   function screen(ID, MODE) {
   const STK = MODE === "stk";
-  let el, S = { und: STK ? N.load("stkUnd", "HDFCBANK") : N.load("ocUnd", "NIFTY"), exp: null, n: 10, asOf: null, list: N.load("stkList", "fno"), q: "", pick: N.load("stkPick", "RELIANCE"), pq: 1, pp: "MIS" };
+  let el, S = { und: STK ? N.load("stkUnd", "HDFCBANK") : N.load("ocUnd", "NIFTY"), exp: null, n: 10, bk: N.load("ocBk", false), asOf: null, list: N.load("stkList", "fno"), q: "", pick: N.load("stkPick", "RELIANCE"), pq: 1, pp: "MIS" };
   let pChart = null;
   if (!STK && !Opt.UNDS.includes(S.und)) S.und = "NIFTY";
   App.register(ID, {
@@ -119,14 +119,16 @@
         <div><label>Chain as of</label><select id="ocD"><option value="">Now (latest prices)</option>${histDays.slice(1).map((d) => `<option value="${d}" ${S.asOf && N.ymd(S.asOf) === d ? "selected" : ""}>${Ent.p.optHist ? "" : "🔒 "}${N.fmtDate(N.dayMs(d), true)} close</option>`).join("")}</select></div>
       </div>
       <div class="oc-sum" id="ocSum"></div>
-      <div class="oc-box card"><div class="oc-exp"><label>Expiry</label><div class="seg sm" id="ocE">${exps.map((e, i) => `<button data-e="${e}" class="${e === S.exp ? "on" : ""}">${i >= maxE ? "🔒 " : ""}${O.expName(e)}</button>`).join("")}</div></div>
-      <div class="oc-wrap"><table class="oc" id="oc"></table></div></div>
+      <div class="oc-box card"><div class="oc-exp"><label>Expiry</label><div class="seg sm" id="ocE">${exps.map((e, i) => `<button data-e="${e}" class="${e === S.exp ? "on" : ""}">${i >= maxE ? "🔒 " : ""}${O.expName(e)}</button>`).join("")}</div>
+        ${window.Basket ? `<div class="seg sm" id="ocMode"><button data-v="0" class="${S.bk ? "" : "on"}">Single option</button><button data-v="1" class="${S.bk ? "on" : ""}">🧺 Basket</button></div>` : ""}</div>
+      <div class="oc-wrap"><table class="oc" id="oc"></table></div><div id="ocBk"></div></div>
       <h2 class="sec">Your option positions</h2><div class="card" id="ocPos"></div>${App.adSlot()}${STK ? "</div></div>" : ""}`;
     $$(".adslot", el).forEach((x) => (x.onclick = () => Ent.showPlans()));
     if (STK) { wireList(); if (!Ent.p.optStocks) { const w = $(".oc-wrap", el); w.innerHTML = `<div class="jlock" style="position:static;padding:40px 20px"><b>🔒 Stock option chains are in Plus and Pro</b><p>Free covers Nifty options. Stock charts and share trading stay free.</p><button class="btn primary" id="ocUp">See plans</button></div>`; $("#ocUp", el).onclick = () => Ent.showPlans(); } }
     $("#ocChart", el).onclick = () => App.go("trade", { sym: S.und });
     $$("#ocU button", el).forEach((b) => (b.onclick = () => { const u = b.dataset.u; if (!can(u)) return App.premium("Bank Nifty, Sensex and Fin Nifty option chains are in Plus and Pro."); S.und = u; S.exp = null; N.save("ocUnd", u); draw(); }));
     $$("#ocE button", el).forEach((b, i) => (b.onclick = () => { if (i >= maxE) return App.premium("More expiries are in Plus and Pro."); S.exp = +b.dataset.e; draw(); }));
+    $$("#ocMode button", el).forEach((b) => (b.onclick = () => { S.bk = b.dataset.v === "1"; N.save("ocBk", S.bk); if (S.bk && S.asOf) { S.asOf = null; S.exp = null; } draw(); }));
     $("#ocD", el).onchange = (e) => { const v = e.target.value; if (v && !Ent.p.optHist) { e.target.value = ""; return App.premium("Option chains on any past day are part of Pro."); } S.asOf = v ? N.dayMs(v) : null; S.exp = null; draw(); };
     refresh();
   }
@@ -178,6 +180,7 @@
     $("#ocSum", el).innerHTML = `<div><small>${N.esc(N.name(S.und))}${S.asOf ? " close" : ""}</small><b>${N.px(spot)}</b></div><div><small>ATM IV</small><b>${(iv * 100).toFixed(1)}%</b></div>
       <div><small>Days to expiry</small><b>${dte < 1 ? (dte * 24).toFixed(1) + " h" : dte.toFixed(1)}</b></div><div><small>Lot size</small><b>${sp.lot}</b></div><div><small>Strike gap</small><b>${sp.step}</b></div><div><small>Prices</small><b class="${isLive ? "pos" : ""}">${isLive ? "● LIVE" : S.asOf ? "Past day" : Feed.status().open ? "Market" : "Last close"}</b></div>
       ${S.asOf ? `<div class="oc-hist">Past day view · <button class="btn sm" id="ocBack">Back to now</button>${Opt.UNDS.includes(S.und) && N.intraDays(S.und).includes(N.ymd(S.asOf)) ? ` <button class="btn sm primary" id="ocRep">⏪ Replay this day with options</button>` : ""}</div>` : ""}`;
+    const bkOn = S.bk && !S.asOf && !!window.Basket;
     const sm = innerWidth <= 820, rows = []; for (let k = -S.n; k <= S.n; k++) rows.push(atm + k * sp.step);
     $("#oc", el).innerHTML = `<thead><tr><th colspan="${sm ? 2 : 4}" class="ce">CALLS (CE)</th><th class="k">Strike<small class="kexp">${O.expName(S.exp)}</small></th><th colspan="${sm ? 2 : 4}" class="pe">PUTS (PE)</th></tr>
       <tr><th class="hm">Theta</th><th>Delta</th><th class="hm">IV</th><th>LTP</th><th></th><th>LTP</th><th class="hm">IV</th><th>Delta</th><th class="hm">Theta</th></tr></thead><tbody>${rows.map((K) => {
@@ -187,7 +190,16 @@
           <td class="k">${K}${K === atm ? "<small>ATM</small>" : ""}</td>
           <td class="ltp ${itmP ? "itm" : ""}" data-k="${K}" data-t="PE"><b>${N.px(p.p)}</b><span class="bsx"><i data-sd="B">B</i><i data-sd="S">S</i></span></td>
           <td class="hm ${itmP ? "itm" : ""}">${(p.iv * 100).toFixed(1)}</td><td class="${itmP ? "itm" : ""}">${p.d.toFixed(2)}</td><td class="hm ${itmP ? "itm" : ""}">${p.th.toFixed(1)}</td></tr>`; }).join("")}</tbody>`;
-    $$("#oc td.ltp", el).forEach((td) => (td.onclick = (e) => { const sd = e.target.dataset.sd || "B"; if (S.asOf) return N.toast("This is a past day. Use Replay to trade it, or go back to now.", "err"); ticket(+td.dataset.k, td.dataset.t, sd); }));
+    // basket mode: a tap adds a leg (B / S on hover picks the side); the basket and its payoff sit under the chain
+    const ctx = { und: S.und, exp: S.exp, S: spot, t, lot: sp.lot, step: sp.step, atm, iv, span: S.n, px: (K, ty) => g(K, ty).p,
+      chain: () => $("#oc", el), widen: (n) => { S.n = Math.min(25, Math.max(S.n, n)); refresh(); }, redraw: () => setTimeout(refresh, 50) };
+    $$("#oc td.ltp", el).forEach((td) => (td.onclick = (e) => { const sd = e.target.dataset.sd; if (S.asOf) return N.toast("This is a past day. Use Replay to trade it, or go back to now.", "err");
+      if (bkOn) return Basket.liveAdd(ctx, +td.dataset.k, td.dataset.t, sd); ticket(+td.dataset.k, td.dataset.t, sd || "B"); }));
+    const bb = $("#ocBk", el);
+    if (bb) { if (!bkOn) { bb.innerHTML = ""; bb.dataset.on = ""; } else if (bb.dataset.on !== S.und + "|" + S.exp) { bb.dataset.on = S.und + "|" + S.exp; Basket.liveTray(bb, ctx); } else Basket.liveRefresh(ctx); }
+    // the chain shows what you hold like a broker's: bought = green +lots, sold = red -lots (in Basket mode: the legs you're building)
+    if (window.Basket) Basket.mark($("#oc", el), bkOn ? Basket.lv.legs : Object.entries(Acct.pos).filter(([s]) => meta[s] && meta[s].und === S.und && meta[s].exp === S.exp)
+      .map(([s, p]) => ({ K: meta[s].K, type: meta[s].type, exp: S.exp, side: p.side, lots: Math.round(p.qty / sp.lot) || 1 })), S.exp);
     const bk = $("#ocBack", el); bk && (bk.onclick = () => { S.asOf = null; S.exp = null; draw(); });
     const rp = $("#ocRep", el); rp && (rp.onclick = () => { if (!Ent.p.optReplay) return App.premium("Replaying options on past days is in Plus and Pro."); App.go("practice", { inst: S.und, day: N.ymd(S.asOf), opt: { type: "CE", off: 0 } }); });
     positions();

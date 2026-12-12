@@ -35,8 +35,14 @@
     while (Nav.stack.length > (st.d || 0)) { const h = Nav.stack.pop(); h.closed = true; try { h.close(); } catch (err) { console.error(err); } }
     if (App.screens[st.scr] && st.scr !== App.cur) App.go(st.scr, undefined, true);
   });
+  // an on-screen Back button: phones in app mode and iPhones have no Back key, so every screen you opened from another
+  // screen (a Live card, a chart, a screener result) shows "Back" in the header. Screens opened from the tab bar don't.
+  const TABIDS = TABS.map((x) => x[0]), via = {}; let viaTab = false;
+  const backUpd = () => { const b = $("#hback"); if (!b) return; const id = App.cur, show = !!id && Nav.trail.length > 1 && (!TABIDS.includes(id) || via[id] === "link"); b.hidden = !show; document.body.classList.toggle("has-back", show); };
+  App.backUpd = backUpd;
   App.go = (id, arg, fromBack) => {
     if (!App.screens[id]) id = "home";
+    if (!fromBack) via[id] = viaTab ? "tab" : "link"; viaTab = false;
     // live NSE screens need the user's own broker (bundled NSE data is 30+ days old by SEBI's rule)
     if (["options", "stocks", "trade"].includes(id) && !Feed.dhan) id = "livegate";
     if (App.cur && App.cur !== id) { const prev = App.screens[App.cur]; prev.el && prev.el.classList.remove("on"); prev.hide && prev.hide(); }
@@ -48,13 +54,14 @@
     const tab = ["options", "stocks", "trade", "livegate"].includes(id) ? "live" : id === "chain" || id === "basket" ? "practice" : id;
     $$(".tabbtn").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
     if (!fromBack) { const t = top(); if (!t || t.scr !== id) push({ scr: id, d: Nav.stack.length }); }
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); backUpd();
   };
 
   function shell() {
     document.body.insertAdjacentHTML("beforeend", `
       <div class="liquid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <header class="top">
+        <button class="hback" id="hback" hidden aria-label="Back to the previous screen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span></button>
         <div class="logo" title="NINJA PAPER TRADE"><b>NINJA</b><i>PAPER TRADE</i></div>
         <nav class="tabs">${TABS.map(([id, t, d]) => `<button class="tabbtn" data-t="${id}">${icon(d)}<span>${t}</span></button>`).join("")}</nav>
         <div class="grow"></div>
@@ -65,8 +72,10 @@
       <footer class="lfoot"><span>Education only · Paper money, never real orders · Not SEBI-registered, no tips or advice · NSE data is at least ${N.LAG_DAYS} days old unless you connect your own broker <a data-why="lag">why?</a></span>
         <nav>${Object.entries(Legal.PAGES).map(([k, [t]]) => `<a data-lg="${k}">${t}</a>`).join("")}</nav></footer>
       <nav class="bottom">${TABS.map(([id, t, d]) => `<button class="tabbtn" data-t="${id}">${icon(d)}<span>${t}</span></button>`).join("")}</nav>`);
-    $(".logo").onclick = () => App.go("home");
-    $$(".tabbtn").forEach((b) => (b.onclick = () => App.go(b.dataset.t)));
+    $(".logo").onclick = () => { viaTab = true; App.go("home"); };
+    $$(".tabbtn").forEach((b) => (b.onclick = () => { viaTab = true; App.go(b.dataset.t); }));
+    // Back: close the newest box or sub-view first, else the previous screen (history keeps the phone's Back key in step)
+    $("#hback").onclick = () => { if (Nav.trail.length > 1) history.back(); else App.go("home"); };
     $("#funds").onclick = () => Topup.open();
     $$("[data-lg]").forEach((a) => (a.onclick = () => Legal.open(a.dataset.lg)));
     const upd = () => {

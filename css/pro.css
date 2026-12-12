@@ -97,12 +97,12 @@ h1{font-size:clamp(22px,3.4vw,30px)}h2{font-size:clamp(17px,2.4vw,20px)}
 /* ---------- AI trade review ---------- */
 .cr-modal{max-width:760px}
 .cr-top{display:flex;gap:16px;align-items:center;margin-bottom:14px}
-.cr-grade{position:relative;width:86px;height:86px;flex:none}
-.cr-ring{width:86px;height:86px}.cr-ring circle{fill:none;stroke-width:7}.cr-ring .bg{stroke:rgba(255,255,255,.07)}
-.cr-ring .fg{stroke-linecap:round;transition:stroke-dasharray 1s ease}
-.cr-grade b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 30px "Unbounded","Manrope",sans-serif;padding-bottom:12px}
-.cr-grade small{position:absolute;left:0;right:0;bottom:17px;text-align:center;font-size:10px;color:var(--muted)}
-.cr .gA,.cr-past .gA{color:#22c55e;stroke:#22c55e}.cr .gB,.cr-past .gB{color:#38bdf8;stroke:#38bdf8}.cr .gC,.cr-past .gC{color:#f5a524;stroke:#f5a524}.cr .gD,.cr-past .gD{color:#f05252;stroke:#f05252}
+.cr-badge{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.cr-ninja{display:block;flex:none;filter:drop-shadow(0 6px 16px rgba(99,102,241,.35))}
+.cr-gchip{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;border-radius:999px;border:1px solid currentColor;background:rgba(10,14,21,.6);line-height:1.2;white-space:nowrap}
+.cr-gchip b{font:800 15px "Unbounded","Manrope",sans-serif}.cr-gchip small{font-size:11px;color:#cbd5e1}
+.cg-A{color:#4ade80}.cg-B{color:#38bdf8}.cg-C{color:#fbbf24}.cg-D{color:#f87171}
+.cr-w.warn{background:rgba(245,165,36,.08);border-color:rgba(245,165,36,.4);color:#fde68a}
 .cr-kick{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:#c4b5fd;font-weight:700;margin-bottom:4px}
 .cr-hero{font-size:clamp(16px,2.6vw,21px);line-height:1.3;margin-bottom:4px}
 .cr-trades{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
@@ -123,7 +123,7 @@ h1{font-size:clamp(22px,3.4vw,30px)}h2{font-size:clamp(17px,2.4vw,20px)}
 .cr-p{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.03);border:1px solid rgba(148,169,198,.12);border-radius:10px;padding:9px 12px;color:var(--text);font:inherit;cursor:pointer;text-align:left}
 .cr-p>b{font:800 20px "Unbounded",sans-serif;width:28px}.cr-p>div{flex:1}.cr-p small{display:block;color:var(--muted);font-size:11.5px}.cr-p em{font-style:normal;color:var(--muted)}
 .cr-card{display:flex;align-items:center;gap:12px;margin:12px 0;border-color:rgba(167,139,250,.25);background:linear-gradient(120deg,rgba(139,92,246,.1),rgba(15,21,32,.92) 55%)}
-.cr-cic{font-size:26px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(167,139,250,.14);flex:none}
+.cr-cic{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
 .cr-card b{display:block}.cr-card small{color:var(--muted);font-size:12px}
 .cr-dots{display:flex;gap:4px;margin-top:5px}.cr-dots i{width:22px;height:4px;border-radius:9px;background:rgba(255,255,255,.1)}.cr-dots i.on{background:linear-gradient(90deg,#8b5cf6,#38bdf8)}
 
@@ -156,3 +156,26 @@ h1{font-size:clamp(22px,3.4vw,30px)}h2{font-size:clamp(17px,2.4vw,20px)}
 .oc-tbl .px button i.lot{position:absolute;top:2px;right:2px;font-style:normal;font-size:9.5px;font-weight:800;line-height:13px;min-width:16px;padding:0 3px;border-radius:5px;text-align:center;background:#94a3b8;color:#0a0e15}
 .oc-tbl .px button.lb-b i.lot{background:#22c55e;color:#04140a}
 .oc-tbl .px button.lb-s i.lot{background:#f05252;color:#fff}
+
+/* ---------- Back button in the header (every screen opened from another screen) ---------- */
+.hback{display:inline-flex;align-items:center;gap:3px;flex:none;padding:7px 12px 7px 7px;border-radius:999px;border:1px solid rgba(148,169,198,.28);background:rgba(255,255,255,.06);color:#e2e8f0;font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+.hback:hover,.hback:focus-visible{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.5)}
+.hback[hidden]{display:none}
+@media (max-width:560px){.hback{padding:7px 10px 7px 6px;font-size:12.5px}body.has-back .logo i{display:none}}
+
+/* ---------- Live screener: a plain list, chart on Preview ---------- */
+.ritem.plain{grid-template-columns:minmax(0,1fr) auto auto;gap:12px}
+.ritem.plain .ri-n{min-width:0}.ritem.plain .ri-p{text-align:right}
+@media (max-width:520px){.ritem.plain{grid-template-columns:minmax(0,1fr) auto}.ritem.plain .ri-a{grid-column:1/-1}.ritem.plain .ri-a .btn{flex:1}}
+.pv-t{margin:6px 0 8px}
+
+/* ---------- Live option chain: Basket mode and +lots / -lots on the price ---------- */
+.oc-exp #ocMode{margin-left:auto}
+@media (max-width:820px){.oc-exp #ocMode{margin-left:0}}
+#ocBk .bk-tray{margin:12px}
+.oc td.ltp.lb-b{background:rgba(34,197,94,.2);box-shadow:inset 0 0 0 1.5px #22c55e}
+.oc td.ltp.lb-s{background:rgba(240,82,82,.2);box-shadow:inset 0 0 0 1.5px #f05252}
+.oc td.ltp.lb-0{box-shadow:inset 0 0 0 1.5px #94a3b8}
+.oc td.ltp.lb-b b{color:#dcfce7}.oc td.ltp.lb-s b{color:#fee2e2}
+.oc td.ltp i.lot{position:absolute;top:2px;right:3px;font-style:normal;font-size:9.5px;font-weight:800;line-height:13px;min-width:16px;padding:0 3px;border-radius:5px;text-align:center;background:#94a3b8;color:#0a0e15}
+.oc td.ltp.lb-b i.lot{background:#22c55e;color:#04140a}.oc td.ltp.lb-s i.lot{background:#f05252;color:#fff}

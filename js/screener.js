@@ -127,11 +127,10 @@
       ${bt ? `<div class="bt"><div class="k">📜 How did this signal do before? (all ${X.length} symbols, about a year of ${tfl} candles)</div>
         <div class="btg"><div><b>${bt.n}</b><small>times it fired</small></div><div><b class="${bt.up5 >= 50 ? "pos" : "neg"}">${bt.up5.toFixed(0)}%</b><small>higher after 5 candles</small></div><div><b class="${N.cls(bt.avg5)}">${bt.avg5 >= 0 ? "+" : ""}${bt.avg5.toFixed(2)}%</b><small>average move after 5</small></div><div><b class="${bt.up10 >= 50 ? "pos" : "neg"}">${bt.up10.toFixed(0)}%</b><small>higher after 10 candles</small></div></div>
         <p class="note">${bt.up10 >= 58 ? "That's better than a coin flip (50%), but it still failed " + (100 - bt.up10).toFixed(0) + "% of the time. A stop loss is not optional." : bt.up10 >= 45 ? "That's close to a coin flip (50%). On its own this signal is not an edge. Combine it with a trend filter and a stop loss." : "Price went DOWN more often than up after this signal. Interesting for shorts, or a reason to avoid buying here."}</p></div>` : ""}
-      ${out.length ? `<div class="rlist">${out.map((x, k) => { const i = x.c.length - 1, ch = ((x.c[i] - x.c[i - 1]) / x.c[i - 1]) * 100, d20 = x.e20[i] ? ((x.c[i] - x.e20[i]) / x.e20[i]) * 100 : 0;
-          return `<div class="ritem" style="animation-delay:${Math.min(k, 20) * 40}ms" data-s="${x.sym}"><div class="ri-n"><b>${x.sym}</b><small>${N.esc(N.name(x.sym))}</small></div>
-            <div class="ri-p"><b>${N.px(x.c[i])}</b><small class="${N.cls(ch)}">${N.pct(ch)}</small></div>${N.spark(x.c.slice(-40), 100, 30)}
-            <div class="ri-t"><span class="chip ${x.rsi[i] > 70 ? "r" : x.rsi[i] < 30 ? "c" : ""}">RSI ${x.rsi[i] ? x.rsi[i].toFixed(0) : "-"}</span><span class="chip ${x.st.dir[i] > 0 ? "g" : "r"}">ST ${x.st.dir[i] > 0 ? "up" : "down"}</span><span class="chip">${d20 >= 0 ? "+" : ""}${d20.toFixed(1)}% vs EMA20</span>${x.va[i] ? `<span class="chip">Vol ${(x.v[i] / x.va[i]).toFixed(1)}×</span>` : ""}</div>
-            <div class="ri-a"><button class="btn sm" data-a="chart">Chart</button><button class="btn sm buy" data-a="trade">Trade</button></div></div>`; }).join("")}</div>`
+      ${out.length ? `<div class="rlist">${out.map((x, k) => { const i = x.c.length - 1, ch = ((x.c[i] - x.c[i - 1]) / x.c[i - 1]) * 100;
+          return `<div class="ritem plain" style="animation-delay:${Math.min(k, 20) * 30}ms" data-s="${x.sym}"><div class="ri-n"><b>${x.sym}</b><small>${N.esc(N.name(x.sym))}</small></div>
+            <div class="ri-p"><b>${N.px(x.c[i])}</b><small class="${N.cls(ch)}">${N.pct(ch)}</small></div>
+            <div class="ri-a"><button class="btn sm" data-a="chart">Preview</button><button class="btn sm buy" data-a="trade">Trade</button></div></div>`; }).join("")}</div>`
         : `<div class="empty">Nothing matches all of these rules right now. Try removing one rule, or switch to "All 285 stocks".</div>`}`;
     $$(".ritem", res).forEach((r) => r.querySelectorAll("button").forEach((b) => (b.onclick = () => { const s = r.dataset.s; if (b.dataset.a === "trade") App.go("trade", { sym: s }); else preview(s); })));
   }
@@ -143,7 +142,9 @@
   }
   function preview(sym) {
     const x = last.X.find((q) => q.sym === sym); if (!x) return;
-    const m = N.modal(`<div class="pv-h"><b>${sym}</b> <span class="note">${N.esc(N.name(sym))}</span><div class="grow"></div><button class="btn sm buy" id="pvT">Trade</button><button class="btn sm" id="pvP">Practise it</button></div><div class="pv-c"></div>`, { cls: "wide chartmodal" });
+    const i = x.c.length - 1, d20 = x.e20[i] ? ((x.c[i] - x.e20[i]) / x.e20[i]) * 100 : 0;
+    const chips = `<div class="ri-t pv-t"><span class="chip ${x.rsi[i] > 70 ? "r" : x.rsi[i] < 30 ? "c" : ""}">RSI ${x.rsi[i] ? x.rsi[i].toFixed(0) : "-"}</span><span class="chip ${x.st.dir[i] > 0 ? "g" : "r"}">Supertrend ${x.st.dir[i] > 0 ? "up" : "down"}</span><span class="chip">${d20 >= 0 ? "+" : ""}${d20.toFixed(1)}% vs EMA20</span>${x.va[i] ? `<span class="chip">Volume ${(x.v[i] / x.va[i]).toFixed(1)}×</span>` : ""}</div>`;
+    const m = N.modal(`<div class="pv-h"><b>${sym}</b> <span class="note">${N.esc(N.name(sym))}</span><div class="grow"></div><button class="btn sm buy" id="pvT">Trade</button><button class="btn sm" id="pvP">Practise it</button></div>${chips}<div class="pv-c"></div>`, { cls: "wide chartmodal" });
     const g = new Set(S.sel.map((id) => C.find((c) => c.id === id).g)), ch = new NChart($(".pv-c", m.el), { title: sym });
     ch.setOverlays({ ema: g.has("trend") ? [20, 50, 200] : [20], st: g.has("st"), rsi: g.has("rsi"), vwap: g.has("vwap") }); ch.setBars(x.b);
     const mk = []; let prev = false; for (let i = 5; i < x.c.length; i++) { const ok = match(x, i); if (ok && !prev) mk.push({ i, side: "B", color: "#38bdf8" }); prev = ok; } ch.setMarkers(mk);
