@@ -77,7 +77,9 @@
     const b0 = bars[0], S = b0.o, t = b0.t, spec = Opt.spec(und), exps = Opt.exps(und, t, 2); if (!(cfg.ei >= 0 && cfg.ei < exps.length)) cfg.ei = 0;
     const exp = exps[cfg.ei], iv = Opt.ivAt(und, t), atm = NOpt.atmStrike(S, spec.step), dte = (exp - t) / 864e5;
     // compact like a live broker's chain: 5 strikes either side of ATM, "more strikes" opens 10 a side
-    const span = cfg.chainAll ? 10 : 5, ks = []; for (let k = -span; k <= span; k++) ks.push(atm + k * spec.step);
+    // in Basket mode the chain also widens to show every leg's strike (wings of an iron condor sit further out), up to 15 a side
+    const legSpan = cfg.bmode && window.Basket && Basket.key === und + "|" + cfg.day ? Basket.legs.filter((l) => l.exp === exp).reduce((m, l) => Math.max(m, Math.ceil(Math.abs(l.K - atm) / spec.step)), 0) : 0;
+    const span = Math.max(cfg.chainAll ? 10 : 5, Math.min(15, legSpan)), ks = []; for (let k = -span; k <= span; k++) ks.push(atm + k * spec.step);
     const gk = cfg.gk || "dt", bmode = !!cfg.bmode && !isStk() && !!window.Basket, pc = N.prevClose(und, cfg.day), ch = pc ? ((S - pc) / pc) * 100 : 0;
     const em = S * iv * Math.sqrt(Math.max(dte, 0.02) / 365); // one standard deviation move by expiry, from the volatility
     const G = { dt: [["d", "Δ", (x) => x.toFixed(2)], ["th", "θ", (x) => x.toFixed(1)]], gv: [["g", "Γ", (x) => x.toFixed(4)], ["vg", "Vega", (x) => x.toFixed(1)]], off: [] }[gk] || [];
@@ -103,7 +105,7 @@
     $$("#plGk button", box).forEach((b) => (b.onclick = () => { cfg.gk = b.dataset.v; N.save("pcfg2", cfg); pchain(); }));
     $$("#plMode button", box).forEach((b) => (b.onclick = () => { if (b.dataset.v === "1" && isStk()) return N.toast("Basket orders work on Nifty, Bank Nifty and Sensex (they need minute data).", "err"); cfg.bmode = b.dataset.v === "1"; N.save("pcfg2", cfg); pchain(); }));
     $("#plMore", box).onclick = () => { cfg.chainAll = !cfg.chainAll; N.save("pcfg2", cfg); pchain(); };
-    const ctx = { und, day: cfg.day, t, S, exp, iv, lot: spec.lot, step: spec.step, atm, title: IDX[cfg.inst] ? IDX[cfg.inst].t : und };
+    const ctx = { und, day: cfg.day, t, S, exp, iv, lot: spec.lot, step: spec.step, atm, title: IDX[cfg.inst] ? IDX[cfg.inst].t : und, span, redraw: () => pchain() };
     if (bmode) Basket.tray($("#plBasket", box), ctx);
     const go = (o) => { if (isStk()) { Object.assign(cfg, { sday: cfg.day, sopt: o ? { type: o.type, K: o.K, exp } : null, autoplay: true }); N.save("pcfg2", cfg);
         return start().catch((e) => { if (!e.locked) N.toast(e.message, "err"); setup(); }); }
