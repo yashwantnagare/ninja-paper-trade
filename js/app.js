@@ -11,7 +11,31 @@
   App.register = (id, s) => (App.screens[id] = s);
   // Free plan shows one small ad slot per screen (Plus and Pro: no ads). Until an ad network is added it shows our own offer.
   App.adSlot = () => ""; // no ads (for now)
-  App.go = (id, arg) => {
+  // ---------------- back button ----------------
+  // Every screen change and every open box / sub-view gets its own browser history entry, so the phone's Back
+  // button (or the browser's) goes to the previous thing instead of closing the app. state = {scr, d}: the screen,
+  // and how many sub-views (boxes, a running replay, full-screen chart) were open at that point.
+  const Nav = (App.nav = { stack: [], trail: [], n: Date.now(), pend: 0, skip: 0, q: [] });
+  const top = () => Nav.trail[Nav.trail.length - 1] || null;
+  const push = (st) => { st.id = ++Nav.n; Nav.trail.push(st); if (Nav.skip || Nav.pend) Nav.q.push(st); else history.pushState(st, "", "#" + st.scr); return st; };
+  // several sub-views closing at once (a box, then the replay under it) become one history.go(-n)
+  const flush = () => { const n = Nav.pend; Nav.pend = 0; if (n) { Nav.skip++; history.go(-n); } };
+  // open a sub-view on the current screen. close() is called when Back closes it; call h.done() when it closes itself.
+  App.sub = (close) => {
+    const h = { close, closed: false, done() { if (h.closed) return; h.closed = true; const i = Nav.stack.indexOf(h); if (i >= 0) Nav.stack.splice(i, 1);
+      // only step back if this sub-view's history entry is the one we are on (not if you already moved to another screen)
+      const t = top(); if (t && t.id === h.st.id) { Nav.trail.pop(); if (!Nav.pend++) queueMicrotask(flush); } } };
+    Nav.stack.push(h); h.st = push({ scr: App.cur || (location.hash || "#home").slice(1), d: Nav.stack.length }); return h;
+  };
+  window.addEventListener("popstate", (e) => {
+    if (Nav.skip) { Nav.skip--; const q = Nav.q.splice(0); q.forEach((st) => history.pushState(st, "", "#" + st.scr)); return; }
+    const st = e.state && e.state.scr ? e.state : { scr: (location.hash || "#home").slice(1), d: 0, id: -1 };
+    const k = Nav.trail.findIndex((x) => x.id === st.id); if (k >= 0) Nav.trail.length = k + 1; else Nav.trail.push(st);
+    // close what was opened after this point, newest first
+    while (Nav.stack.length > (st.d || 0)) { const h = Nav.stack.pop(); h.closed = true; try { h.close(); } catch (err) { console.error(err); } }
+    if (App.screens[st.scr] && st.scr !== App.cur) App.go(st.scr, undefined, true);
+  });
+  App.go = (id, arg, fromBack) => {
     if (!App.screens[id]) id = "home";
     // live NSE screens need the user's own broker (bundled NSE data is 30+ days old by SEBI's rule)
     if (["options", "stocks", "trade"].includes(id) && !Feed.dhan) id = "livegate";
@@ -21,9 +45,9 @@
     s.el.classList.add("on"); App.cur = id; s.show && s.show(arg);
     // the chart screen ("trade") has no tab of its own: it lights Trade for indices and index options, Stocks for stocks
     const sym = id === "trade" ? (arg && arg.sym) || N.load("sym", "NIFTY") : null, und = sym && window.Opt && Opt.is(sym) ? Opt.meta[sym].und : sym;
-    const tab = ["options", "stocks", "trade", "livegate"].includes(id) ? "live" : id === "chain" ? "practice" : id;
+    const tab = ["options", "stocks", "trade", "livegate"].includes(id) ? "live" : id === "chain" || id === "basket" ? "practice" : id;
     $$(".tabbtn").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
-    if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    if (!fromBack) { const t = top(); if (!t || t.scr !== id) push({ scr: id, d: Nav.stack.length }); }
     window.scrollTo(0, 0);
   };
 
@@ -166,7 +190,18 @@
     shell(); Feed.start();
     // when the plan changes (after a payment), redraw the screens so locks update
     document.addEventListener("ent", () => { for (const k in App.screens) { const sc = App.screens[k]; if (sc.el && sc.mount && (k === "practice" || k === "scan")) { sc.el.innerHTML = ""; sc.mount(sc.el); } } });
-    const go = () => App.go((location.hash || "#home").slice(1));
+    // the first history entry is always Home, so Back from any screen you opened the app on lands on Home, not outside the app
+    const first = (location.hash || "#home").slice(1);
+    const go = () => { const h0 = { scr: "home", d: 0, id: ++Nav.n }; Nav.trail = [h0]; history.replaceState(h0, "", "#home"); if (first !== "home" && App.screens[first]) App.go("home", undefined, true); App.go(first); };
+    // a box that can be closed (✕ or tapping outside) also closes with Back
+    const modal0 = N.modal;
+    N.modal = (html, opts = {}) => { if (opts.noClose) return modal0(html, opts); let hh = null;
+      const m = modal0(html, { ...opts, onClose: () => { hh && hh.done(); opts.onClose && opts.onClose(); } }); hh = App.sub(() => m.close()); return m; };
+    // full-screen chart: Back leaves full screen first (real full screen, and the fallback that only uses a CSS class)
+    let fsH = null; const fsSync = () => { const on = !!document.fullscreenElement || document.body.classList.contains("nofs-scroll");
+      if (on && !fsH) fsH = App.sub(() => { fsH = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $$(".cfs").forEach((x) => x.classList.remove("cfs")); document.body.classList.remove("nofs-scroll"); });
+      else if (!on && fsH) { const h = fsH; fsH = null; h.done(); } };
+    document.addEventListener("fullscreenchange", fsSync); new MutationObserver(fsSync).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     window.addEventListener("hashchange", () => { const id = location.hash.slice(1); if (id && id !== App.cur && App.screens[id]) App.go(id); });
     // signed-in users: keep a server record of which Terms version they accepted
     if (window.Ent && Ent.user && Ent.api && N.load("tosV", "") === Legal.V && N.load("tosSent", "") !== Legal.V)
