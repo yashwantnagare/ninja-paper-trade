@@ -105,6 +105,19 @@
       <div><small>Funds needed ≈</small><b>${N.rs(A.funds)}</b></div></div>`;
   }
 
+  // mark the option chain like a broker's: a leg you buy turns its price green with +lots, a leg you sell turns red with -lots
+  function markChain(root, legs, exp) {
+    if (!root) return; const net = {};
+    for (const l of legs) if (l.exp === exp && (l.open === undefined || l.open)) { const k = l.K + l.type; net[k] = (net[k] || 0) + sg(l) * l.lots; }
+    root.querySelectorAll(".px button[data-k][data-t]").forEach((b) => {
+      const k = b.dataset.k + b.dataset.t, has = Object.prototype.hasOwnProperty.call(net, k), n = has ? net[k] : 0;
+      let i = b.querySelector("i.lot"); b.classList.toggle("lb-b", has && n > 0); b.classList.toggle("lb-s", has && n < 0); b.classList.toggle("lb-0", has && n === 0);
+      if (!has) { i && i.remove(); b.removeAttribute("aria-description"); return; }
+      if (!i) { i = document.createElement("i"); i.className = "lot"; b.appendChild(i); }
+      i.textContent = n > 0 ? "+" + n : n < 0 ? "\u2212" + -n : "0"; b.setAttribute("aria-description", n > 0 ? `Bought ${n} lot${n > 1 ? "s" : ""}` : n < 0 ? `Sold ${-n} lot${n < -1 ? "s" : ""}` : "Bought and sold");
+    });
+  }
+  Bk.mark = markChain;
   // ---------------- the basket tray under the option chain ----------------
   Bk.add = (ctx, K, type) => {
     if (Bk.legs.length >= MAXL) return N.toast(`A basket holds up to ${MAXL} legs.`, "err");
@@ -148,6 +161,10 @@
     const a = $("#bkNow", box); a && (a.onclick = () => go(true));
     const b2 = $("#bkLater", box); b2 && (b2.onclick = () => go(false));
     const c = $("#bkClr", box); c && (c.onclick = () => { Bk.legs = []; draw(); });
+    // a leg outside the strikes on screen: redraw the chain wider so every leg shows (the chain caps at 15 a side)
+    const need = Bk.legs.filter((l) => l.exp === ctx.exp).reduce((m, l) => Math.max(m, Math.ceil(Math.abs(l.K - ctx.atm) / ctx.step)), 0);
+    if (ctx.redraw && ctx.span != null && need > ctx.span && ctx.span < 15) return ctx.redraw();
+    markChain(box.closest(".pl-chain") || box.parentElement, Bk.legs, ctx.exp);
   }
 
   // ---------------- the replay of a basket ----------------
@@ -323,6 +340,7 @@
         <div class="seg sm">${exps.map((e, i) => `<button data-e="${i}" class="${i === ei ? "on" : ""}">${NOpt.expName(e)}</button>`).join("")}</div>
         <div class="stepper sm"><button data-l="-1">−</button><span>${lots} lot${lots > 1 ? "s" : ""}</span><button data-l="1">+</button></div></div>
         <div class="oc-tbl pl-oc oc-compact"><table><tr class="hd"><th class="ce">CALL</th><th>Strike</th><th class="pe">PUT</th></tr>${ks.map((K) => { const l = { K, exp }; return `<tr class="${K === atm ? "atm" : ""}"><td class="px ${K < S ? "itm" : ""}"><button data-k="${K}" data-t="CE">${N.px(optPx(X.und, { ...l, type: "CE" }, S, t))}</button></td><td class="k">${K}</td><td class="px ${K > S ? "itm" : ""}"><button data-k="${K}" data-t="PE">${N.px(optPx(X.und, { ...l, type: "PE" }, S, t))}</button></td></tr>`; }).join("")}</table></div>`;
+      markChain(box, X.legs.concat(X.ready), exp);
       $$("[data-sd]", box).forEach((b) => (b.onclick = () => { side = b.dataset.sd; draw2(); }));
       $$("[data-e]", box).forEach((b) => (b.onclick = () => { ei = +b.dataset.e; draw2(); }));
       $$("[data-l]", box).forEach((b) => (b.onclick = () => { lots = Math.max(1, Math.min(50, lots + +b.dataset.l)); draw2(); }));
