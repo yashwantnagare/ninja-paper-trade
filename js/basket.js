@@ -109,7 +109,7 @@
   function markChain(root, legs, exp) {
     if (!root) return; const net = {};
     for (const l of legs) if (l.exp === exp && (l.open === undefined || l.open)) { const k = l.K + l.type; net[k] = (net[k] || 0) + sg(l) * l.lots; }
-    root.querySelectorAll(".px button[data-k][data-t]").forEach((b) => {
+    root.querySelectorAll(".px button[data-k][data-t], td.ltp[data-k][data-t]").forEach((b) => {
       const k = b.dataset.k + b.dataset.t, has = Object.prototype.hasOwnProperty.call(net, k), n = has ? net[k] : 0;
       let i = b.querySelector("i.lot"); b.classList.toggle("lb-b", has && n > 0); b.classList.toggle("lb-s", has && n < 0); b.classList.toggle("lb-0", has && n === 0);
       if (!has) { i && i.remove(); b.removeAttribute("aria-description"); return; }
@@ -136,7 +136,7 @@
     const A = analyse(ctx.und, Bk.legs, ctx.lot, ctx.S, ctx.t), em = ctx.S * ctx.iv * Math.sqrt(Math.max((ctx.exp - ctx.t) / 864e5, 0.05) / 365);
     box.innerHTML = `<div class="bk-tray">
       ${live ? `<button class="bk-resume" id="bkRes"><span>🧺 Your ${N.esc(X.name)} is still running</span><b class="${N.cls(mtm())}">${N.srs(mtm())}</b><em>Resume ›</em></button>` : ""}
-      <div class="bk-head"><div><div class="k">Basket · ${N.esc(nameOf(ctx, Bk.legs))}</div><div class="note">Pick a ready-made strategy, or tap prices in the chain below to add legs.</div></div>
+      <div class="bk-head"><div><div class="k">Basket · ${N.esc(nameOf(ctx, Bk.legs))}</div><div class="note">Pick a ready-made strategy, or tap prices in the chain above to add legs.</div></div>
         <div class="bs mini ${Bk.side === "B" ? "buy" : "sell"}" title="Side for the next leg you tap"><button data-sd="B">BUY</button><button data-sd="S">SELL</button></div></div>
       <div class="bk-tpl">${TPL.map(([id, n, d]) => `<button class="bk-t" data-tp="${id}"><b>${n}</b><small>${d}</small></button>`).join("")}</div>
       ${Bk.legs.length ? `<div class="bk-legs">${Bk.legs.map((l) => `<div class="bk-leg ${l.side === "B" ? "b" : "s"}">
@@ -165,6 +165,57 @@
     const need = Bk.legs.filter((l) => l.exp === ctx.exp).reduce((m, l) => Math.max(m, Math.ceil(Math.abs(l.K - ctx.atm) / ctx.step)), 0);
     if (ctx.redraw && ctx.span != null && need > ctx.span && ctx.span < 15) return ctx.redraw();
     markChain(box.closest(".pl-chain") || box.parentElement, Bk.legs, ctx.exp);
+  }
+
+  // ---------------- basket orders in Live ----------------
+  // the same basket, on today's live chain: legs go in at today's prices and every leg is placed as a paper order at once.
+  // Positions then show in "Your option positions" like any other option trade. ctx = {und, exp, S, t, lot, step, atm, iv, px(K,type), redraw}
+  const LV = (Bk.lv = { legs: [], side: "B", key: "" });
+  Bk.liveAdd = (ctx, K, type, side) => {
+    if (LV.legs.length >= MAXL) return N.toast(`A basket holds up to ${MAXL} legs.`, "err");
+    const sd = side || LV.side, ex = LV.legs.find((l) => l.K === K && l.type === type && l.exp === ctx.exp && l.side === sd);
+    if (ex) ex.lots++; else LV.legs.push({ id: nid++, side: sd, type, K, exp: ctx.exp, lots: 1 });
+    N.toast(`${sd === "B" ? "Buy" : "Sell"} ${K} ${type} added to the basket`, "ok"); liveDraw();
+  };
+  let lvBox = null, lvCtx = null;
+  Bk.liveTray = (box, ctx) => { const key = ctx.und; if (LV.key !== key) { LV.legs = []; LV.key = key; } lvBox = box; lvCtx = ctx; liveDraw(); };
+  Bk.liveRefresh = (ctx) => { if (lvCtx && ctx && lvCtx.und === ctx.und && lvCtx.exp === ctx.exp && lvBox && lvBox.isConnected) { lvCtx = ctx; liveDraw(true); } };
+  function liveDraw(quiet) {
+    const box = lvBox, ctx = lvCtx; if (!box || !box.isConnected) return;
+    const legs = LV.legs.map((l) => ({ ...l, entry: ctx.px(l.K, l.type) }));
+    const A = analyse(ctx.und, legs, ctx.lot, ctx.S, ctx.t), em = ctx.S * ctx.iv * Math.sqrt(Math.max((ctx.exp - ctx.t) / 864e5, 0.05) / 365);
+    if (quiet) { const s = $(".bk-sum", box), p = $(".bk-payw", box); if (s && LV.legs.length) { s.outerHTML = summary(A); p.innerHTML = payoffSvg(ctx.und, A, ctx.S, ctx.t, em); $$("[data-lp]", box).forEach((x) => { const l = LV.legs.find((y) => y.id === +x.dataset.lp); if (l) x.textContent = N.px(ctx.px(l.K, l.type)); }); } return; }
+    box.innerHTML = `<div class="bk-tray bk-live">
+      <div class="bk-head"><div><div class="k">Basket · ${N.esc(nameOf(ctx, LV.legs))}</div><div class="note">Pick a ready-made strategy, or set BUY / SELL and tap prices in the chain above.</div></div>
+        <div class="bs mini ${LV.side === "B" ? "buy" : "sell"}" title="Side for the next leg you tap"><button data-sd="B">BUY</button><button data-sd="S">SELL</button></div></div>
+      <div class="bk-tpl">${TPL.map(([id, n, d]) => `<button class="bk-t" data-tp="${id}"><b>${n}</b><small>${d}</small></button>`).join("")}</div>
+      ${LV.legs.length ? `<div class="bk-legs">${LV.legs.map((l) => `<div class="bk-leg ${l.side === "B" ? "b" : "s"}">
+          <button class="bk-sd" data-flip="${l.id}" title="Switch buy / sell">${l.side}</button>
+          <div class="bk-nm"><b class="${l.type === "CE" ? "tag-ce" : "tag-pe"}">${short(l)}</b><small>${NOpt.expName(l.exp)} · <span data-lp="${l.id}">${N.px(ctx.px(l.K, l.type))}</span></small></div>
+          <div class="stepper sm"><button data-lq="${l.id}" data-d="-1" aria-label="One lot less">−</button><span>${l.lots} lot${l.lots > 1 ? "s" : ""}</span><button data-lq="${l.id}" data-d="1" aria-label="One lot more">+</button></div>
+          <button class="bk-x" data-rm="${l.id}" aria-label="Remove leg">✕</button></div>`).join("")}</div>
+        ${summary(A)}<div class="bk-payw">${payoffSvg(ctx.und, A, ctx.S, ctx.t, em)}</div>
+        <div class="bk-go"><button class="btn primary big" id="lvGo">⚡ ${Feed.status().open ? "Place all legs now" : "Place all legs (AMO)"}</button><button class="btn sm ghost" id="lvClr">Clear</button></div>
+        <p class="note">Every leg is placed at once as a paper market order (intraday). Exit legs one by one under "Your option positions". Funds needed is a rough guide, not an exchange margin.</p>`
+      : `<div class="bk-emptyl">Your basket is empty. Tap a strategy above, or set BUY / SELL and tap any price in the chain.</div>`}</div>`;
+    $$("[data-sd]", box).forEach((b) => (b.onclick = () => { LV.side = b.dataset.sd; liveDraw(); }));
+    $$("[data-tp]", box).forEach((b) => (b.onclick = () => { const T = TPL.find((x) => x[0] === b.dataset.tp), w = wing(ctx);
+      LV.legs = T[3](w).map(([side, type, o]) => ({ id: nid++, side, type, K: ctx.atm + o * ctx.step, exp: ctx.exp, lots: 1 })); liveDraw();
+      requestAnimationFrame(() => { const s = $(".bk-sum", box); s && s.scrollIntoView({ behavior: "smooth", block: "center" }); }); }));
+    $$("[data-flip]", box).forEach((b) => (b.onclick = () => { const l = LV.legs.find((x) => x.id === +b.dataset.flip); l.side = l.side === "B" ? "S" : "B"; liveDraw(); }));
+    $$("[data-lq]", box).forEach((b) => (b.onclick = () => { const l = LV.legs.find((x) => x.id === +b.dataset.lq); l.lots = Math.max(1, Math.min(50, l.lots + +b.dataset.d)); liveDraw(); }));
+    $$("[data-rm]", box).forEach((b) => (b.onclick = () => { LV.legs = LV.legs.filter((x) => x.id !== +b.dataset.rm); liveDraw(); }));
+    const c = $("#lvClr", box); c && (c.onclick = () => { LV.legs = []; liveDraw(); });
+    const g = $("#lvGo", box); g && (g.onclick = () => Learn.gate(() => {
+      // buys first, then sells, so a hedged strategy never sits as a naked short even for a moment
+      const order = LV.legs.slice().sort((a, b) => (a.side === b.side ? 0 : a.side === "B" ? -1 : 1)); let ok = 0;
+      for (const l of order) { const sym = Opt.reg(ctx.und, l.K, l.type, l.exp), o = Acct.place({ sym, side: l.side, qty: l.lots * ctx.lot, type: "MKT", product: "MIS" }); if (o) ok++; }
+      if (ok === order.length) { N.toast(`${Feed.status().open ? "" : "AMO placed · "}${nameOf(ctx, LV.legs)}: ${ok} leg${ok > 1 ? "s" : ""} placed`, "ok"); LV.legs = []; }
+      else N.toast(`${ok} of ${order.length} legs placed. Check funds and your positions.`, "err");
+      ctx.redraw && ctx.redraw(); }));
+    const need = LV.legs.filter((l) => l.exp === ctx.exp).reduce((m, l) => Math.max(m, Math.ceil(Math.abs(l.K - ctx.atm) / ctx.step)), 0);
+    if (ctx.widen && need > ctx.span) return ctx.widen(need);
+    markChain(ctx.chain && ctx.chain(), LV.legs, ctx.exp);
   }
 
   // ---------------- the replay of a basket ----------------

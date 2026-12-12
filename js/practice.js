@@ -95,10 +95,11 @@
       <div class="oc-stats"><span><small>To expiry</small><b>${dte.toFixed(1)}d</b></span><span><small>${isStk() ? "Volatility" : "India VIX"}</small><b>${(iv * 100).toFixed(1)}%</b></span><span><small>Expected move</small><b>±${Math.round(em).toLocaleString("en-IN")}</b></span><span><small>Lot</small><b>${spec.lot}</b></span></div>
       <div class="oc-tools"><div class="seg sm" id="plMode"><button data-v="0" class="${bmode ? "" : "on"}">Single option</button><button data-v="1" class="${bmode ? "on" : ""}">🧺 Basket</button></div>
         <div class="seg sm" id="plGk" title="Option Greeks"><button data-v="dt" class="${gk === "dt" ? "on" : ""}">Δ θ</button><button data-v="gv" class="${gk === "gv" ? "on" : ""}">Γ Vega</button><button data-v="off" class="${gk === "off" ? "on" : ""}">Price</button></div></div>
-      ${bmode ? `<div id="plBasket"></div>` : `<p class="note">Tap a price to trade that option, or switch to <b>Basket</b> to build a straddle, strangle or any multi-leg strategy.</p>`}
+      ${bmode ? `<p class="note">Tap prices to add legs, or pick a ready-made strategy under the chain.</p>` : `<p class="note">Tap a price to trade that option, or switch to <b>Basket</b> to build a straddle, strangle or any multi-leg strategy.</p>`}
       <div class="oc-tbl pl-oc oc-compact"><table><tr class="hd"><th class="ce" colspan="${1 + G.length}">CALLS</th><th>Strike</th><th class="pe" colspan="${1 + G.length}">PUTS</th></tr>
         ${G.length ? `<tr class="hd2">${gh()}<th>LTP</th><th></th><th>LTP</th>${gh(true)}</tr>` : ""}${ks.map(row).join("")}</table></div>
       <button class="btn sm ghost full oc-more" id="plMore">${cfg.chainAll ? "Show fewer strikes" : "Show more strikes"}</button>
+      ${bmode ? `<div id="plBasket"></div>` : ""}
       ${bmode ? "" : `<button class="btn big full" id="plFut">📈 Or trade ${isStk() ? N.esc(und) + " shares" : IDX[cfg.inst].t + " itself (futures)"}</button>`}
       <p class="note">${isStk() ? "Share prices are real." : "Index prices and India VIX are real."} Option prices and Greeks are estimated from them (Black-Scholes), not exchange quotes <a data-why="optdata">why?</a>. Δ = how much the option moves for a 1-point move · θ = time decay per day in ₹ per unit · Γ = how fast Δ changes · Vega = move for 1% more volatility.</p></div>`;
     $$("#plE button", box).forEach((b) => (b.onclick = () => { cfg.ei = +b.dataset.v; N.save("pcfg2", cfg); pchain(); }));
